@@ -476,7 +476,7 @@ public final class DetailActivity extends Activity {
         root.setPadding(root.getPaddingLeft(),root.getPaddingTop(),
                 root.getPaddingRight(),UiKit.dp(this,14));
         LinearLayout shell=UiKit.column(this);
-        shell.setBackgroundColor(UiKit.BG);
+        UiKit.background(this,shell);
         ScrollView scrolling=UiKit.scroll(this,root);
         shell.addView(scrolling,new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,0,1f));

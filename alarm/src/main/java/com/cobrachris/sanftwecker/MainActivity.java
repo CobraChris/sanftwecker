@@ -257,6 +257,9 @@ public final class MainActivity extends Activity {
                     importScreenshotAlarms();
                     return true;
                 });
+        menu.getMenu().add("Erscheinungsbild").setOnMenuItemClickListener(item->{
+            UiKit.showAppearance(this);return true;
+        });
         menu.getMenu().add("Galaxy Watch mit einem Tippen aktualisieren")
                 .setOnMenuItemClickListener(item->{
                     startActivity(new Intent(this,WatchUpdateActivity.class)

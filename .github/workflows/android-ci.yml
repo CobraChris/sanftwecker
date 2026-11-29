@@ -62,6 +62,10 @@ jobs:
         run: |
           node --check scripts/sanftwecker-v49-release-request.mjs
           node --test tests/sanftwecker-v49-release-request.test.mjs
+      - name: Verify v59 protected dual-device same-signer update gate (unsigned only)
+        run: |
+          node --check scripts/sanftwecker-v59-release-request.mjs
+          node --test tests/sanftwecker-v59-release-request.test.mjs
       - name: Verify v58 protected dual-device same-signer update gate (unsigned only)
         run: |
           node --check scripts/sanftwecker-v58-release-request.mjs
@@ -132,6 +136,8 @@ jobs:
         run: node --test tests/watch-round-screen-controls.test.mjs
       - name: Verify Watch alarm dashboard and read-only schedule projection
         run: node --test tests/watch-dashboard-upcoming-alarms-contract.test.mjs
+      - name: Verify original appearance fallback and opt-in static moss skin
+        run: node --test tests/appearance-moss-contract.test.mjs
       - name: Verify final navigation and alarm countdown UI contracts
         run: node --test tests/sanftwecker-navigation-polish.test.mjs
       - name: Verify permission wizard and alarm safety UI contracts
@@ -212,6 +218,9 @@ jobs:
         run: gradle --no-daemon :alarm:testDebugUnitTest :alarm:lintDebug :alarm:assembleDebug :watch:testDebugUnitTest :watch:lintDebug :watch:assembleDebug
       - name: Build unsigned release APK for migration preflight
         run: gradle --no-daemon :alarm:assembleRelease :watch:assembleRelease
+      - name: Report unsigned phone APK size (bytes)
+        run: |
+          stat -c '%s %n' alarm/build/outputs/apk/release/alarm-release-unsigned.apk
       - name: Verify published v18-v20 signed bridge digests and certificate lineage
         shell: bash
         env:

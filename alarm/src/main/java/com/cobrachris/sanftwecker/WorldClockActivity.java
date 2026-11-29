@@ -243,7 +243,8 @@ public final class WorldClockActivity extends Activity {
         body.addView(count);
         ListView list=new ListView(this);
         list.setDividerHeight(UiKit.dp(this,1));
-        list.setBackgroundColor(UiKit.CARD);
+        if(UiKit.isMoss())list.setBackground(UiKit.shape(UiKit.CARD,this,12));
+        else list.setBackgroundColor(UiKit.CARD);
         body.addView(list,new LinearLayout.LayoutParams(-1,UiKit.dp(this,310)));
         TextView provider=UiKit.label(this,
                 "Online-Suche über Open-Meteo / GeoNames · danach offline ↗",
