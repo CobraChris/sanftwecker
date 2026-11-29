@@ -35,9 +35,23 @@ jobs:
           "$SDK_BIN/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo no | "$SDK_BIN/avdmanager" create avd --force -n moss_visual -k 'system-images;android-35;google_apis;x86_64'
-          nohup "$ANDROID_HOME/emulator/emulator" -avd moss_visual -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 -cores 2 > emulator.log 2>&1 &
-          timeout 300 adb wait-for-device
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          EMU="$ANDROID_HOME/emulator/emulator"
+          "$EMU" -version
+          "$EMU" -accel-check
+          adb start-server
+          trap 'echo "::group::Emulator diagnostics"; tail -200 emulator.log || true; adb devices -l || true; echo "::endgroup::"' EXIT
+          "$EMU" -avd moss_visual -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -accel on -memory 3072 -cores 2 -verbose > emulator.log 2>&1 &
+          EMU_PID=$!
+          for attempt in $(seq 1 180); do
+            kill -0 "$EMU_PID" 2>/dev/null || { echo "::error::Emulator exited before Android boot"; exit 1; }
+            if [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              break
+            fi
+            sleep 3
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          export ANDROID_SERIAL=emulator-5554
+          echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
           adb shell input keyevent 82
           adb shell wm size 1080x2340
           adb shell wm density 440
@@ -65,6 +79,8 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: moss-android-visual-screens
-          path: visual-results/
+          path: |
+            visual-results/
+            emulator.log
           if-no-files-found: warn
           retention-days: 7
