@@ -62,6 +62,10 @@ jobs:
         run: |
           node --check scripts/sanftwecker-v49-release-request.mjs
           node --test tests/sanftwecker-v49-release-request.test.mjs
+      - name: Verify v60 protected dual-device same-signer update gate (unsigned only)
+        run: |
+          node --check scripts/sanftwecker-v60-release-request.mjs
+          node --test tests/sanftwecker-v60-release-request.test.mjs
       - name: Verify v59 protected dual-device same-signer update gate (unsigned only)
         run: |
           node --check scripts/sanftwecker-v59-release-request.mjs
