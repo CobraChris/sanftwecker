@@ -459,17 +459,26 @@ public final class MainActivity extends Activity {
         card.setPadding(UiKit.dp(this,18),UiKit.dp(this,8),
                 UiKit.dp(this,18),UiKit.dp(this,10));
         card.setAlpha(p.enabled?1f:0.74f);
+        if(UiKit.isMoss()){
+            // Keep the photo rim and disabled text readable. The toggle still
+            // conveys the real enabled state; never alter alarm scheduling.
+            card.setAlpha(1f);
+            card.setPadding(UiKit.dp(this,18),UiKit.dp(this,14),
+                    UiKit.dp(this,18),UiKit.dp(this,14));
+        }
         // Two vertical tracks save a full row of height without reducing
         // the 48dp accessibility targets on overflow and alarm toggle.
         LinearLayout header=UiKit.row(this);
         LinearLayout alarmInfo=UiKit.column(this);
         TextView name=UiKit.label(this,p.name,16,UiKit.MUTED);
+        if(UiKit.isMoss())name.setTextColor(UiKit.TEXT);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         alarmInfo.addView(name);
         TextView time=UiKit.label(this,
                 String.format(Locale.GERMANY,"%02d:%02d",p.hour,p.minute),
                 53,p.enabled?UiKit.BLUE:UiKit.MUTED);
+        if(UiKit.isMoss())time.setTextColor(p.enabled?UiKit.TEXT:UiKit.MUTED);
         alarmInfo.addView(time);
         header.addView(alarmInfo,UiKit.weight());
 

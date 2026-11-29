@@ -40,13 +40,12 @@ public final class UiKit {
     }
     public static boolean isMoss(){return palette==SkinPalette.MOSS;}
     public static void background(Activity c,View view) {
-        if(isMoss())view.setBackground(new MossSurface(BG,0,
-                c.getResources().getDisplayMetrics().density,false,false));
+        if(isMoss())view.setBackground(new MossSurface(c,BG,0,MossSurface.Kind.FOREST));
         else view.setBackgroundColor(BG);
     }
     public static void showAppearance(Activity c) {
         SkinPalette[] choices={SkinPalette.ORIGINAL,SkinPalette.MOSS};
-        String[] names={"Original – bisheriges Design","Moos – Waldgrün und organische Textur"};
+        String[] names={"Original – bisheriges Design","Moos – natürliche Fototexturen"};
         new android.app.AlertDialog.Builder(c).setTitle("Erscheinungsbild")
                 .setSingleChoiceItems(names,selectedSkin(c)==SkinPalette.MOSS?1:0,(dialog,index)->{
                     dialog.dismiss();
@@ -73,6 +72,7 @@ public final class UiKit {
         // rather than hard-coding status or navigation bar heights.
         WindowCompat.setDecorFitsSystemWindows(c.getWindow(), false);
         View content=c.findViewById(android.R.id.content);
+        if(isMoss())content.setBackgroundColor(BG);
         ViewCompat.setOnApplyWindowInsetsListener(content,(view,insets)->{
             Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     |WindowInsetsCompat.Type.displayCutout());
@@ -85,7 +85,8 @@ public final class UiKit {
 
     public static GradientDrawable shape(int color, Activity c, int radius) {
         if(isMoss() && (color==CARD || color==CARD_2 || color==BLUE))
-            return new MossSurface(color,dp(c,radius),c.getResources().getDisplayMetrics().density,true,color==BLUE);
+            return new MossSurface(c,color,dp(c,radius),color==BLUE
+                    ?MossSurface.Kind.ACCENT:color==CARD?MossSurface.Kind.CARD:MossSurface.Kind.SECONDARY);
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(c, radius));
@@ -108,6 +109,7 @@ public final class UiKit {
     public static LinearLayout card(Activity c) {
         LinearLayout card = column(c);
         card.setBackground(shape(CARD, c, 22));
+        if(isMoss())card.setElevation(dp(c,3));
         card.setPadding(dp(c, 20), dp(c, 16), dp(c, 20), dp(c, 20));
         return card;
     }
@@ -199,14 +201,16 @@ public final class UiKit {
     public static LinearLayout mainColumn(Activity c) {
         LinearLayout l = column(c);
         l.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 92));
-        background(c,l);
+        // In Moos the photograph belongs to the viewport, not a long scrolling column.
+        if(isMoss())l.setBackgroundColor(Color.TRANSPARENT);
+        else background(c,l);
         return l;
     }
 
     public static ScrollView scroll(Activity c, LinearLayout column) {
         ScrollView s = new ScrollView(c);
         s.setFillViewport(true);
-        s.setBackgroundColor(BG);
+        background(c,s);
         s.addView(column);
         return s;
     }

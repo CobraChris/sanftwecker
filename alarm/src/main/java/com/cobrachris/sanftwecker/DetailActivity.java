@@ -215,6 +215,7 @@ public final class DetailActivity extends Activity {
         top.addView(name);
         LinearLayout time=UiKit.row(this);
         clock=UiKit.label(this,"07:00",58,UiKit.BLUE);
+        if(UiKit.isMoss())clock.setTextColor(UiKit.TEXT);
         clock.setSingleLine(true);
         clock.setMinHeight(UiKit.dp(this,48));
         clock.setAutoSizeTextTypeUniformWithConfiguration(
