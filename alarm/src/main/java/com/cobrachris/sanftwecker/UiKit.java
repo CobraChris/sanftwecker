@@ -21,14 +21,41 @@ import androidx.core.view.WindowInsetsCompat;
 
 /** Small reusable dark UI kit; no external UI dependency or copied artwork. */
 public final class UiKit {
-    public static final int BG = Color.rgb(19,20,24);
-    public static final int CARD = Color.rgb(31,30,38);
-    public static final int CARD_2 = Color.rgb(42,43,54);
-    public static final int TEXT = Color.rgb(236,237,249);
-    public static final int MUTED = Color.rgb(167,174,195);
-    public static final int BLUE = Color.rgb(155,192,255);
-    public static final int BLUE_DARK = Color.rgb(45,88,145);
-    public static final int OUTLINE = Color.rgb(77,82,102);
+    // UI-thread appearance only. Original values remain exact.
+    private static SkinPalette palette=SkinPalette.ORIGINAL;
+    public static int BG=palette.bg, CARD=palette.card, CARD_2=palette.card2,
+            TEXT=palette.text, MUTED=palette.muted, BLUE=palette.accent,
+            BLUE_DARK=palette.accentDark, OUTLINE=palette.outline;
+    private static final String SKIN_PREFS="appearance_only_v1";
+    public static SkinPalette selectedSkin(Activity c) {
+        return SkinPalette.fromId(c.getSharedPreferences(SKIN_PREFS,0).getString("skin","original"));
+    }
+    public static void selectSkin(Activity c,SkinPalette skin) {
+        c.getSharedPreferences(SKIN_PREFS,0).edit().putString("skin",skin.id).apply();
+    }
+    private static void loadSkin(Activity c) {
+        palette=selectedSkin(c);
+        BG=palette.bg; CARD=palette.card; CARD_2=palette.card2; TEXT=palette.text;
+        MUTED=palette.muted; BLUE=palette.accent; BLUE_DARK=palette.accentDark; OUTLINE=palette.outline;
+    }
+    public static boolean isMoss(){return palette==SkinPalette.MOSS;}
+    public static void background(Activity c,View view) {
+        if(isMoss())view.setBackground(new MossSurface(BG,0,
+                c.getResources().getDisplayMetrics().density,false,false));
+        else view.setBackgroundColor(BG);
+    }
+    public static void showAppearance(Activity c) {
+        SkinPalette[] choices={SkinPalette.ORIGINAL,SkinPalette.MOSS};
+        String[] names={"Original – bisheriges Design","Moos – Waldgrün und organische Textur"};
+        new android.app.AlertDialog.Builder(c).setTitle("Erscheinungsbild")
+                .setSingleChoiceItems(names,selectedSkin(c)==SkinPalette.MOSS?1:0,(dialog,index)->{
+                    dialog.dismiss();
+                    if(selectedSkin(c)!=choices[index]){
+                        selectSkin(c,choices[index]);
+                        c.recreate();
+                    }
+                }).setNegativeButton("Abbrechen",null).show();
+    }
 
     private UiKit() { }
 
@@ -37,6 +64,7 @@ public final class UiKit {
     }
 
     public static void window(Activity c) {
+        loadSkin(c);
         c.getWindow().setStatusBarColor(BG);
         c.getWindow().setNavigationBarColor(BG);
         c.getWindow().getDecorView().setSystemUiVisibility(0);
@@ -56,6 +84,8 @@ public final class UiKit {
     }
 
     public static GradientDrawable shape(int color, Activity c, int radius) {
+        if(isMoss() && (color==CARD || color==CARD_2 || color==BLUE))
+            return new MossSurface(color,dp(c,radius),c.getResources().getDisplayMetrics().density,true,color==BLUE);
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(c, radius));
@@ -169,7 +199,7 @@ public final class UiKit {
     public static LinearLayout mainColumn(Activity c) {
         LinearLayout l = column(c);
         l.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 92));
-        l.setBackgroundColor(BG);
+        background(c,l);
         return l;
     }
 

@@ -93,7 +93,7 @@ public final class TimerDetailActivity extends Activity {
         // edge-to-edge; explicit system bar insets prevent the clipped title
         // and bottom text seen on Samsung's Android 16.
         LinearLayout page=UiKit.column(this);
-        page.setBackgroundColor(UiKit.BG);
+        UiKit.background(this,page);
         LinearLayout header=UiKit.row(this);
         header.setPadding(UiKit.dp(this,12),UiKit.dp(this,2),
                 UiKit.dp(this,12),UiKit.dp(this,4));

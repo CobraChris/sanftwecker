@@ -26,7 +26,7 @@ public final class ClockTabs {
         for(int i=0;i<names.length;i++){
             final int index=i;
             TextView tab=UiKit.label(c,names[i],tabIds[i]==REMINDERS?11:12,
-                    tabIds[i]==selected?UiKit.BLUE:Color.rgb(194,200,219));
+                    tabIds[i]==selected?UiKit.BLUE:(UiKit.isMoss()?UiKit.MUTED:Color.rgb(194,200,219)));
             tab.setTypeface(Typeface.DEFAULT,tabIds[i]==selected?Typeface.BOLD:Typeface.NORMAL);
             tab.setGravity(Gravity.CENTER);
             tab.setMinHeight(UiKit.dp(c,52));
