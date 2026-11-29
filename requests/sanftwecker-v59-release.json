@@ -1,0 +1,8 @@
+{
+  "confirmation": "SIGN_PHONE_AND_WATCH_V59_WITH_EXISTING_V58_CERTIFICATE",
+  "expected_version_code": 59,
+  "intent": "signed-native-wear-v59",
+  "request_id": "2026-11-29-v59-moss-appearance-approved",
+  "source_sha": "416e278b8bc5350614033f7ccd23d57b6f8b4cab",
+  "watch_application_id": "com.cobrachris.sanftwecker"
+}
