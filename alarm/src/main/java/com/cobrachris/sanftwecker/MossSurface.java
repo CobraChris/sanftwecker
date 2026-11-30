@@ -1,83 +1,163 @@
 package com.cobrachris.sanftwecker;
 
+import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
-import java.util.Random;
 
-/** Static, deterministic procedural moss. One shared 256 KiB tile, no images or animation.
- * Keep the center dark and the bright organic texture near the rounded card edges. */
+/**
+ * Photographic moss surface. All natural texture comes from the bundled,
+ * text-free generated artwork atlas. No random noise, repeated full-card images,
+ * animations, network access or changes to the native controls.
+ */
 final class MossSurface extends GradientDrawable {
-    private static Bitmap tile;
-    private final Paint grain = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
-    private final Path clip = new Path();
-    private final float radius, density;
-    private final boolean edge, bright;
-    MossSurface(int color,float radius,float density,boolean edge,boolean bright) {
-        super(Orientation.TL_BR, new int[]{
-                mix(color,0xff839c2e,bright?.23f:.13f),color,
-                mix(color,0xff071005,bright?.10f:.28f)});
-        this.radius=radius; this.density=density; this.edge=edge; this.bright=bright;
+    enum Kind { FOREST, CARD, SECONDARY, ACCENT }
+    // Source regions of the 640x640 drawable-nodpi atlas.
+    private static final Rect TOP = new Rect(0,0,640,72);
+    private static final Rect BOTTOM = new Rect(0,72,640,120);
+    private static final Rect LEFT = new Rect(0,120,64,400);
+    private static final Rect RIGHT = new Rect(64,120,128,400);
+    private static final Rect INTERIOR = new Rect(128,120,384,400);
+    private static final Rect FOREST = new Rect(384,120,640,640);
+    private static Bitmap photoAtlas;
+    private static Bitmap organicAtlas;
+    private final Bitmap organic;
+    private int variant;
+    private final Paint tone=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect slice=new Rect();
+    private final Bitmap artwork;
+    private final Paint imagePaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    private final RectF rect=new RectF();
+    private final RectF dest=new RectF();
+    private final Path clip=new Path();
+    private final float radius,density;
+    private final Kind kind;
+
+    MossSurface(Context context,int color,float radius,Kind kind){
+        super(Orientation.TOP_BOTTOM,kind==Kind.ACCENT
+                ?new int[]{0xffe6f79e,0xffb7d94d,0xff789b23}
+                :kind==Kind.SECONDARY?new int[]{0xff35491f,0xff263717,0xff16230e}
+                :new int[]{color,color,0xff0c1707});
+        this.radius=radius;
+        this.density=context.getResources().getDisplayMetrics().density;
+        this.kind=kind;
         setCornerRadius(radius);
-        BitmapShader shader = new BitmapShader(texture(),Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
-        Matrix matrix = new Matrix(); matrix.setScale(density,density); shader.setLocalMatrix(matrix);
-        grain.setShader(shader);
-        rim.setStyle(Paint.Style.STROKE);
+        if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xff9fbc55);
+        if(kind==Kind.SECONDARY)setStroke(Math.max(1,Math.round(density)),0xff52652c);
+        artwork=texture(context);
+        organic=kind==Kind.CARD?organicTexture(context):null;
     }
-    private static int mix(int a,int b,float f){
-        return Color.rgb((int)(Color.red(a)*(1-f)+Color.red(b)*f),
-                (int)(Color.green(a)*(1-f)+Color.green(b)*f),
-                (int)(Color.blue(a)*(1-f)+Color.blue(b)*f));
+
+    void setVariant(int value){variant=Math.floorMod(value,4);}
+
+    private static synchronized Bitmap organicTexture(Context context){
+        if(organicAtlas!=null)return organicAtlas;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_organic_cards,options);
+        if(loaded!=null&&loaded.getWidth()==720&&loaded.getHeight()==1200)organicAtlas=loaded;
+        else if(loaded!=null)loaded.recycle();
+        return organicAtlas;
     }
-    private static synchronized Bitmap texture() {
-        if(tile!=null)return tile;
-        Bitmap image=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);
-        Canvas c=new Canvas(image);
-        Random random=new Random(5829L);
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        // Layer soft irregular clusters with fine, branching tuft highlights.
-        for(int i=0;i<7000;i++){
-            float x=random.nextFloat()*256,y=random.nextFloat()*256;
-            float patch=(float)(.5+.25*Math.sin(x*.067+y*.039)+.20*Math.cos(y*.11-x*.04));
-            int alpha=15+random.nextInt(95);
-            int green=65+(int)(patch*90)+random.nextInt(37);
-            p.setColor(Color.argb(alpha,green/2,green,Math.max(14,green/5)));
-            c.drawCircle(x,y,.4f+random.nextFloat()*2.2f,p);
-            if(i%4==0){
-                p.setColor(Color.argb(110,156,187,67));
-                p.setStrokeWidth(.55f);
-                c.drawLine(x,y,x+random.nextFloat()*3-1.5f,y-1-random.nextFloat()*3,p);
-            }
-        }
-        tile=image;
-        return tile;
+
+    private void organicPart(Canvas canvas,int from,int to,float l,float t,float r,float b){
+        if(b<=t)return;
+        slice.set(0,variant*300+from,720,variant*300+to);
+        dest.set(l,t,r,b);
+        imagePaint.setAlpha(255);
+        canvas.drawBitmap(organic,slice,dest,imagePaint);
     }
-    @Override public void draw(Canvas canvas) {
-        super.draw(canvas);
+
+    private void organicCard(Canvas canvas){
         rect.set(getBounds());
         if(rect.isEmpty())return;
+        float l=rect.left,t=rect.top,r=rect.right,b=rect.bottom,h=rect.height();
+        // Keep the irregular photo silhouette and the embedded shadow intact.
+        // Three vertical slices preserve the rim size on tall settings cards.
+        float cap=Math.min(24*density,h*.30f);
+        organicPart(canvas,0,80,l,t,r,t+cap);
+        organicPart(canvas,80,224,l,t+cap,r,b-cap);
+        organicPart(canvas,224,300,l,b-cap,r,b);
+
+    }
+
+    private static synchronized Bitmap texture(Context context){
+        if(photoAtlas!=null)return photoAtlas;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_photo_atlas,options);
+        if(loaded!=null&&loaded.getWidth()==640&&loaded.getHeight()==640)photoAtlas=loaded;
+        else if(loaded!=null)loaded.recycle();
+        return photoAtlas;
+    }
+
+    private void part(Canvas canvas,Rect source,float x0,float y0,float x1,float y1,int alpha){
+        if(x1<=x0||y1<=y0)return;
+        dest.set(x0,y0,x1,y1);
+        imagePaint.setAlpha(alpha);
+        canvas.drawBitmap(artwork,source,dest,imagePaint);
+    }
+
+    private void side(Canvas canvas,Rect source,float x0,float x1,float top,float bottom){
+        // Use the photograph at an approximately constant vertical scale even
+        // on long detail cards, instead of stretching moss into vertical streaks.
+        float span=Math.max(1,96*density);
+        for(float y=top;y<bottom;y+=span){
+            float next=Math.min(bottom,y+span);
+            part(canvas,source,x0,y,x1,next,255);
+        }
+    }
+
+    @Override public void draw(Canvas canvas){
+        if(kind==Kind.CARD && organic!=null){
+            organicCard(canvas);
+            return;
+        }
+        super.draw(canvas);
+        if(artwork==null)return; // safe fallback if Android cannot decode artwork
+        rect.set(getBounds());
+        if(rect.isEmpty())return;
+        float l=rect.left,t=rect.top,r=rect.right,b=rect.bottom,w=rect.width(),h=rect.height();
         int saved=canvas.save();
-        clip.reset();clip.addRoundRect(rect,radius,radius,Path.Direction.CW);
+        clip.reset();
+        clip.addRoundRect(rect,Math.min(radius,h/2),Math.min(radius,h/2),Path.Direction.CW);
         canvas.clipPath(clip);
-        grain.setStyle(Paint.Style.FILL);grain.setAlpha(bright?27:42);
-        canvas.drawRect(rect,grain);
-        if(edge){
-            float w=Math.max(1f,3.8f*density);
-            rect.inset(w/2,w/2);
-            grain.setStyle(Paint.Style.STROKE);grain.setStrokeWidth(w);
-            grain.setAlpha(bright?75:210);
-            canvas.drawRoundRect(rect,Math.max(0,radius-w/2),Math.max(0,radius-w/2),grain);
-            rim.setColor(bright?0x55edf7a2:0x507c9d32);rim.setStrokeWidth(density);
-            canvas.drawRoundRect(rect,Math.max(0,radius-w/2),Math.max(0,radius-w/2),rim);
+        switch(kind){
+            case FOREST:
+                part(canvas,FOREST,l,t,r,b,255);
+                // A gentle dark veil prevents the background competing with labels.
+                tone.setColor(0x16070f03);
+                canvas.drawRect(rect,tone);
+                break;
+            case CARD:
+                // Separate the dark reading area from a lush, thick moss lip.
+                // Fixed-density rim bands stay legible on both compact and tall cards.
+                part(canvas,INTERIOR,l,t,r,b,255);
+                float edge=Math.min(13*density,Math.min(w,h)*.22f);
+                float top=Math.min(17*density,h*.26f);
+                float bottom=Math.min(12*density,h*.22f);
+                side(canvas,LEFT,l,l+edge,t,b);
+                side(canvas,RIGHT,r-edge,r,t,b);
+                part(canvas,TOP,l,t,r,t+top,255);
+                part(canvas,BOTTOM,l,b-bottom,r,b,255);
+                break;
+            case SECONDARY:
+                part(canvas,INTERIOR,l,t,r,b,48);
+                break;
+            case ACCENT:
+                // A light three-dimensional native button, with a restrained
+                // photographic highlight. Dark text remains high contrast.
+                part(canvas,TOP,l,t,r,t+Math.min(4*density,h*.13f),34);
+                part(canvas,INTERIOR,l,t,r,b,16);
+                break;
         }
         canvas.restoreToCount(saved);
     }

@@ -1,0 +1,104 @@
+name: Moos Android visual review
+on:
+  pull_request:
+    paths:
+      - 'alarm/src/main/**'
+      - 'scripts/moss-visual-check.py'
+      - '.github/workflows/moss-visual-check.yml'
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.11.1'
+      - name: Build unsigned debug APK
+        run: gradle --no-daemon :alarm:assembleDebug
+      - name: Set up Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-6 libxcomposite1 libxcursor1 libxi6 libxtst6 libxrandr2 libgl1 libegl1 libdbus-1-3
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          SDK_BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
+          test -x "$SDK_BIN/sdkmanager" && test -x "$SDK_BIN/avdmanager"
+          "$SDK_BIN/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/moss-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$SDK_BIN/avdmanager" create avd --force -n moss_visual -p "$ANDROID_AVD_HOME/moss_visual.avd" -k 'system-images;android-35;google_apis;x86_64'
+          find "$ANDROID_USER_HOME" -maxdepth 3 -type f -name '*.ini' -print
+          test -s "$ANDROID_AVD_HOME/moss_visual.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/moss_visual.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/moss_visual.avd" > "$ANDROID_AVD_HOME/moss_visual.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx moss_visual
+          printf 'ANDROID_USER_HOME=%s\nANDROID_EMULATOR_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee emulator-dependencies.log
+          "$EMU" -version
+          "$EMU" -accel-check
+          adb start-server
+          trap 'echo "::group::Emulator diagnostics"; tail -200 emulator.log || true; adb devices -l || true; echo "::endgroup::"' EXIT
+          "$EMU" -avd moss_visual -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -accel on -memory 3072 -cores 2 -verbose > emulator.log 2>&1 &
+          EMU_PID=$!
+          for attempt in $(seq 1 180); do
+            kill -0 "$EMU_PID" 2>/dev/null || { echo "::error::Emulator exited before Android boot"; exit 1; }
+            if [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              break
+            fi
+            sleep 3
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          export ANDROID_SERIAL=emulator-5554
+          echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
+          adb shell input keyevent 82
+          adb shell wm size 1080x2340
+          adb shell wm density 440
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell settings put system font_scale 1.0
+          adb install -g alarm/build/outputs/apk/debug/alarm-debug.apk
+      - name: Capture actual screens, switch skins, verify persistence and restoration
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          command -v adb
+          adb devices -l
+          python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --user --break-system-packages Pillow
+          python3 scripts/moss-visual-check.py
+      - name: Emit compact synthetic screenshot previews
+        if: always()
+        shell: bash
+        run: |
+          for f in visual-results/*.jpg; do
+            [ -f "$f" ] || continue
+            echo "MOSS_PREVIEW_BEGIN $(basename "$f")"
+            base64 -w 1000 "$f" | sed 's/^/MOSS_PREVIEW_DATA /'
+            echo "MOSS_PREVIEW_END"
+          done
+      - name: Upload actual Android screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: moss-android-visual-screens
+          path: |
+            visual-results/
+            emulator.log
+          if-no-files-found: warn
+          retention-days: 7
