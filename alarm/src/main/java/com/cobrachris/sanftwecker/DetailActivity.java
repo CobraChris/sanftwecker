@@ -203,6 +203,7 @@ public final class DetailActivity extends Activity {
 
         LinearLayout top=UiKit.card(this);
         top.setPadding(UiKit.dp(this,16),UiKit.dp(this,12),UiKit.dp(this,16),UiKit.dp(this,12));
+        if(UiKit.isMoss())top.setPadding(UiKit.dp(this,22),UiKit.dp(this,18),UiKit.dp(this,22),UiKit.dp(this,18));
         name=new EditText(this);
         name.setSingleLine(true);name.setTextSize(19);name.setTextColor(UiKit.TEXT);
         name.setMinHeight(UiKit.dp(this,48));

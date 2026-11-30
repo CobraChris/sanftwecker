@@ -463,8 +463,9 @@ public final class MainActivity extends Activity {
             // Keep the photo rim and disabled text readable. The toggle still
             // conveys the real enabled state; never alter alarm scheduling.
             card.setAlpha(1f);
-            card.setPadding(UiKit.dp(this,18),UiKit.dp(this,14),
-                    UiKit.dp(this,18),UiKit.dp(this,14));
+            UiKit.mossVariant(card,p.id);
+            card.setPadding(UiKit.dp(this,22),UiKit.dp(this,17),
+                    UiKit.dp(this,22),UiKit.dp(this,18));
         }
         // Two vertical tracks save a full row of height without reducing
         // the 48dp accessibility targets on overflow and alarm toggle.

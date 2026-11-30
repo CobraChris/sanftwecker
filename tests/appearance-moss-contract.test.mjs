@@ -54,3 +54,21 @@ test('common screens load the chosen skin through the shared UI kit',()=>{
  assert.match(read('TimerDetailActivity'),/UiKit\.background\(this,page\)/);
  assert.match(read('WorldClockActivity'),/else list\.setBackgroundColor\(UiKit\.CARD\)/);
 });
+
+test('organic cards use four bounded photographic variants with stable alarm IDs',()=>{
+ const moss=read('MossSurface'), ui=read('UiKit'), main=read('MainActivity');
+ assert.match(moss,/private static Bitmap organicAtlas/);
+ assert.match(moss,/loaded\.getWidth\(\)==720&&loaded\.getHeight\(\)==1200/);
+ assert.match(moss,/Math\.floorMod\(value,4\)/);
+ assert.match(moss,/kind==Kind\.CARD && organic!=null/);
+ assert.match(moss,/organicPart\(canvas,0,80/);
+ assert.match(moss,/organicPart\(canvas,80,224/);
+ assert.match(moss,/organicPart\(canvas,224,300/);
+ assert.match(main,/UiKit\.mossVariant\(card,p\.id\)/);
+ assert.match(ui,/if\(isMoss\(\)&&card\.getBackground\(\) instanceof MossSurface\)/);
+ const webp=readFileSync(new URL('../alarm/src/main/res/drawable-nodpi/moss_organic_cards.webp',import.meta.url));
+ assert.equal(webp.subarray(0,4).toString(),'RIFF');
+ assert.equal(webp.subarray(8,12).toString(),'WEBP');
+ assert.ok(webp.length<300000);
+ assert.equal(createHash('sha256').update(webp).digest('hex'),'850fbe72fd3587101f692226a97e24e27233f4b1a61c460b5bec7076a259d9f6');
+});

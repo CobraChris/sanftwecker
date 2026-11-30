@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat;
 public final class UiKit {
     // UI-thread appearance only. Original values remain exact.
     private static SkinPalette palette=SkinPalette.ORIGINAL;
+    private static int nextMossCard;
     public static int BG=palette.bg, CARD=palette.card, CARD_2=palette.card2,
             TEXT=palette.text, MUTED=palette.muted, BLUE=palette.accent,
             BLUE_DARK=palette.accentDark, OUTLINE=palette.outline;
@@ -64,6 +65,7 @@ public final class UiKit {
 
     public static void window(Activity c) {
         loadSkin(c);
+        nextMossCard=0;
         c.getWindow().setStatusBarColor(BG);
         c.getWindow().setNavigationBarColor(BG);
         c.getWindow().getDecorView().setSystemUiVisibility(0);
@@ -109,9 +111,17 @@ public final class UiKit {
     public static LinearLayout card(Activity c) {
         LinearLayout card = column(c);
         card.setBackground(shape(CARD, c, 22));
-        if(isMoss())card.setElevation(dp(c,3));
         card.setPadding(dp(c, 20), dp(c, 16), dp(c, 20), dp(c, 20));
+        if(isMoss()){
+            mossVariant(card,nextMossCard++);
+            card.setPadding(dp(c,22),dp(c,18),dp(c,22),dp(c,20));
+        }
         return card;
+    }
+
+    public static void mossVariant(View card,int stableId){
+        if(isMoss()&&card.getBackground() instanceof MossSurface)
+            ((MossSurface)card.getBackground()).setVariant(stableId);
     }
 
     public static void placeCard(Activity c, LinearLayout parent, View card) {
@@ -180,6 +190,14 @@ public final class UiKit {
         s.setTrackTintList(new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
                 new int[]{BLUE_DARK, OUTLINE}));
+        if(isMoss()){
+            s.setThumbTintList(new ColorStateList(
+                    new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
+                    new int[]{0xfff3f6d5,0xffb8c0ae}));
+            s.setTrackTintList(new ColorStateList(
+                    new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
+                    new int[]{0xff91b738,0xff45503b}));
+        }
         return s;
     }
 

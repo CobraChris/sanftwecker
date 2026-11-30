@@ -26,6 +26,11 @@ final class MossSurface extends GradientDrawable {
     private static final Rect INTERIOR = new Rect(128,120,384,400);
     private static final Rect FOREST = new Rect(384,120,640,640);
     private static Bitmap photoAtlas;
+    private static Bitmap organicAtlas;
+    private final Bitmap organic;
+    private int variant;
+    private final Paint tone=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect slice=new Rect();
     private final Bitmap artwork;
     private final Paint imagePaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final RectF rect=new RectF();
@@ -36,14 +41,51 @@ final class MossSurface extends GradientDrawable {
 
     MossSurface(Context context,int color,float radius,Kind kind){
         super(Orientation.TOP_BOTTOM,kind==Kind.ACCENT
-                ?new int[]{0xffe6f4a0,0xffc7e66b,0xff95bc31}
+                ?new int[]{0xffe6f79e,0xffb7d94d,0xff789b23}
+                :kind==Kind.SECONDARY?new int[]{0xff35491f,0xff263717,0xff16230e}
                 :new int[]{color,color,0xff0c1707});
         this.radius=radius;
         this.density=context.getResources().getDisplayMetrics().density;
         this.kind=kind;
         setCornerRadius(radius);
-        if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xffd9ec94);
+        if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xff9fbc55);
+        if(kind==Kind.SECONDARY)setStroke(Math.max(1,Math.round(density)),0xff52652c);
         artwork=texture(context);
+        organic=kind==Kind.CARD?organicTexture(context):null;
+    }
+
+    void setVariant(int value){variant=Math.floorMod(value,4);}
+
+    private static synchronized Bitmap organicTexture(Context context){
+        if(organicAtlas!=null)return organicAtlas;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_organic_cards,options);
+        if(loaded!=null&&loaded.getWidth()==720&&loaded.getHeight()==1200)organicAtlas=loaded;
+        else if(loaded!=null)loaded.recycle();
+        return organicAtlas;
+    }
+
+    private void organicPart(Canvas canvas,int from,int to,float l,float t,float r,float b){
+        if(b<=t)return;
+        slice.set(0,variant*300+from,720,variant*300+to);
+        dest.set(l,t,r,b);
+        imagePaint.setAlpha(255);
+        canvas.drawBitmap(organic,slice,dest,imagePaint);
+    }
+
+    private void organicCard(Canvas canvas){
+        rect.set(getBounds());
+        if(rect.isEmpty())return;
+        float l=rect.left,t=rect.top,r=rect.right,b=rect.bottom,h=rect.height();
+        // Keep the irregular photo silhouette and the embedded shadow intact.
+        // Three vertical slices preserve the rim size on tall settings cards.
+        float cap=Math.min(24*density,h*.30f);
+        organicPart(canvas,0,80,l,t,r,t+cap);
+        organicPart(canvas,80,224,l,t+cap,r,b-cap);
+        organicPart(canvas,224,300,l,b-cap,r,b);
+
     }
 
     private static synchronized Bitmap texture(Context context){
@@ -75,6 +117,10 @@ final class MossSurface extends GradientDrawable {
     }
 
     @Override public void draw(Canvas canvas){
+        if(kind==Kind.CARD && organic!=null){
+            organicCard(canvas);
+            return;
+        }
         super.draw(canvas);
         if(artwork==null)return; // safe fallback if Android cannot decode artwork
         rect.set(getBounds());
@@ -87,6 +133,9 @@ final class MossSurface extends GradientDrawable {
         switch(kind){
             case FOREST:
                 part(canvas,FOREST,l,t,r,b,255);
+                // A gentle dark veil prevents the background competing with labels.
+                tone.setColor(0x16070f03);
+                canvas.drawRect(rect,tone);
                 break;
             case CARD:
                 // Separate the dark reading area from a lush, thick moss lip.
@@ -101,15 +150,13 @@ final class MossSurface extends GradientDrawable {
                 part(canvas,BOTTOM,l,b-bottom,r,b,255);
                 break;
             case SECONDARY:
-                part(canvas,INTERIOR,l,t,r,b,150);
-                float lip=Math.min(4*density,h*.17f);
-                part(canvas,TOP,l,t,r,t+lip,155);
-                part(canvas,BOTTOM,l,b-lip,r,b,130);
+                part(canvas,INTERIOR,l,t,r,b,48);
                 break;
             case ACCENT:
                 // A light three-dimensional native button, with a restrained
                 // photographic highlight. Dark text remains high contrast.
-                part(canvas,TOP,l,t,r,t+Math.min(3*density,h*.12f),40);
+                part(canvas,TOP,l,t,r,t+Math.min(4*density,h*.13f),34);
+                part(canvas,INTERIOR,l,t,r,b,16);
                 break;
         }
         canvas.restoreToCount(saved);
