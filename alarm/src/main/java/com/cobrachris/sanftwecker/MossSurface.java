@@ -48,15 +48,15 @@ final class MossSurface extends GradientDrawable {
 
     MossSurface(Context context,int color,float radius,Kind kind){
         super(Orientation.TOP_BOTTOM,kind==Kind.ACCENT
-                ?new int[]{0xffe6f79e,0xffb7d94d,0xff789b23}
-                :kind==Kind.SECONDARY?new int[]{0xff35491f,0xff263717,0xff16230e}
-                :new int[]{color,color,0xff0c1707});
+                ?new int[]{0xffc7cfaa,0xffaebc86,0xff889866}
+                :kind==Kind.SECONDARY?new int[]{0xff465437,0xff35452c,0xff26341f}
+                :new int[]{color,color,0xff192316});
         this.radius=radius;
         this.density=context.getResources().getDisplayMetrics().density;
         this.kind=kind;
         setCornerRadius(radius);
-        if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xff9fbc55);
-        if(kind==Kind.SECONDARY)setStroke(Math.max(1,Math.round(density)),0xff52652c);
+        if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xffa4af80);
+        if(kind==Kind.SECONDARY)setStroke(Math.max(1,Math.round(density)),0xff62704d);
         artwork=texture(context);
         material=kind==Kind.CARD?materialTexture(context):null;
         controls=(kind==Kind.ACCENT||kind==Kind.SECONDARY)?controlsTexture(context):null;
@@ -67,20 +67,34 @@ final class MossSurface extends GradientDrawable {
     void setCardFormat(int value){cardFormat=value;}
 
     private static synchronized Bitmap materialTexture(Context c){
-        if(materialAtlas==null)materialAtlas=decode(c,R.drawable.moss_material_cards,720,2380);
+        if(materialAtlas==null)materialAtlas=decode(c,R.drawable.moss_material_cards,720,2380,MossColorGrade.Surface.CARD);
         return materialAtlas;
     }
     private static synchronized Bitmap controlsTexture(Context c){
-        if(controlsAtlas==null)controlsAtlas=decode(c,R.drawable.moss_material_controls,256,200);
+        if(controlsAtlas==null)controlsAtlas=decode(c,R.drawable.moss_material_controls,256,200,MossColorGrade.Surface.CONTROL);
         return controlsAtlas;
     }
-    private static Bitmap decode(Context c,int id,int w,int h){
+    private static Bitmap decode(Context c,int id,int w,int h,MossColorGrade.Surface surface){
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inScaled=false;
         options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        options.inMutable=true;
         Bitmap image=BitmapFactory.decodeResource(c.getResources(),id,options);
         if(image!=null&&(image.getWidth()!=w||image.getHeight()!=h)){image.recycle();return null;}
+        if(image!=null)gradeInPlace(image,surface);
         return image;
+    }
+
+    private static void gradeInPlace(Bitmap bitmap,MossColorGrade.Surface surface){
+        // Done only at first atlas decode; reuse the same bitmap and a single
+        // scanline buffer. No new texture, network, or per-frame allocation.
+        int width=bitmap.getWidth();
+        int[] row=new int[width];
+        for(int y=0;y<bitmap.getHeight();y++){
+            bitmap.getPixels(row,0,width,0,y,width,1);
+            for(int x=0;x<width;x++)row[x]=MossColorGrade.apply(row[x],surface);
+            bitmap.setPixels(row,0,width,0,y,width,1);
+        }
     }
 
     private void materialCard(Canvas canvas){
@@ -122,10 +136,10 @@ final class MossSurface extends GradientDrawable {
         if(aspect>2.56f)sh=Math.max(1,Math.round(sw/aspect));
         else sw=Math.max(1,Math.round(sh*aspect));
         slice.set((256-sw)/2,top+(100-sh)/2,(256+sw)/2,top+(100+sh)/2);
-        imagePaint.setAlpha(bright?135:145);
+        imagePaint.setAlpha(bright?100:115);
         canvas.drawBitmap(controls,slice,rect,imagePaint);
         // Keep the text contrast of native controls and add a soft light/shadow lip.
-        tone.setColor(bright?0x12ffffff:0x160b1805);
+        tone.setColor(bright?0x08e9dfc2:0x10202918);
         canvas.drawRect(rect,tone);
     }
 
@@ -134,8 +148,11 @@ final class MossSurface extends GradientDrawable {
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inScaled=false;
         options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        options.inMutable=true;
         Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_organic_cards,options);
-        if(loaded!=null&&loaded.getWidth()==720&&loaded.getHeight()==1200)organicAtlas=loaded;
+        if(loaded!=null&&loaded.getWidth()==720&&loaded.getHeight()==1200){
+            gradeInPlace(loaded,MossColorGrade.Surface.CARD);organicAtlas=loaded;
+        }
         else if(loaded!=null)loaded.recycle();
         return organicAtlas;
     }
@@ -166,8 +183,11 @@ final class MossSurface extends GradientDrawable {
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inScaled=false;
         options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        options.inMutable=true;
         Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_photo_atlas,options);
-        if(loaded!=null&&loaded.getWidth()==640&&loaded.getHeight()==640)photoAtlas=loaded;
+        if(loaded!=null&&loaded.getWidth()==640&&loaded.getHeight()==640){
+            gradeInPlace(loaded,MossColorGrade.Surface.FOREST);photoAtlas=loaded;
+        }
         else if(loaded!=null)loaded.recycle();
         return photoAtlas;
     }
@@ -211,7 +231,7 @@ final class MossSurface extends GradientDrawable {
             case FOREST:
                 part(canvas,FOREST,l,t,r,b,255);
                 // A gentle dark veil prevents the background competing with labels.
-                tone.setColor(0x16070f03);
+                tone.setColor(0x101d2617);
                 canvas.drawRect(rect,tone);
                 break;
             case CARD:

@@ -122,6 +122,8 @@ public final class StopwatchActivity extends Activity {
         LinearLayout card=UiKit.card(this);
         card.setPadding(UiKit.dp(this,9),UiKit.dp(this,10),
                 UiKit.dp(this,9),UiKit.dp(this,12));
+        if(UiKit.isMoss())card.setPadding(UiKit.dp(this,17),UiKit.dp(this,16),
+                UiKit.dp(this,17),UiKit.dp(this,18));
         LinearLayout header=UiKit.row(this);
         TextView favorite=UiKit.action(this,s.favorite?"★":"☆");
         favorite.setContentDescription(s.favorite?"Favorit entfernen":"Als Favorit markieren");

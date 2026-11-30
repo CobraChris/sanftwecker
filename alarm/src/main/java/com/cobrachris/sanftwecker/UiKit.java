@@ -114,7 +114,7 @@ public final class UiKit {
         card.setPadding(dp(c, 20), dp(c, 16), dp(c, 20), dp(c, 20));
         if(isMoss()){
             mossVariant(card,nextMossCard++);
-            card.setPadding(dp(c,22),dp(c,18),dp(c,22),dp(c,20));
+            card.setPadding(dp(c,25),dp(c,21),dp(c,25),dp(c,23));
         }
         return card;
     }
@@ -209,10 +209,10 @@ public final class UiKit {
         if(isMoss()){
             s.setThumbTintList(new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
-                    new int[]{0xfff3f6d5,0xffb8c0ae}));
+                    new int[]{0xffe7e9d2,0xffaeb7a2}));
             s.setTrackTintList(new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
-                    new int[]{0xff91b738,0xff45503b}));
+                    new int[]{0xff788d4e,0xff48543c}));
         }
         return s;
     }

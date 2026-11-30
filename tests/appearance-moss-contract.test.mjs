@@ -92,3 +92,15 @@ test('material cards use portrait, tall and wide photo regions with uniform corn
    assert.equal(createHash('sha256').update(f).digest('hex'),sha);
  }
 });
+
+test('natural photographic grading is cached, alpha preserving and only part of Moos',()=>{
+ const moss=read('MossSurface'), grade=read('MossColorGrade'), ui=read('UiKit');
+ assert.match(moss,/options\.inMutable=true/);
+ assert.match(moss,/gradeInPlace\(image,surface\)/);
+ assert.match(moss,/new int\[width\]/);
+ assert.match(moss,/MossColorGrade\.apply\(row\[x\],surface\)/);
+ assert.match(grade,/return \(alpha<<24\)\|\(rr<<16\)\|\(gg<<8\)\|bb/);
+ assert.match(grade,/shadow=q\*q\*\(3f-2f\*q\)/);
+ assert.match(ui,/if\(isMoss\(\) && \(color==CARD \|\| color==CARD_2 \|\| color==BLUE\)\)/);
+ assert.match(read('SkinPalette'),/0xffb6c393/);
+});
