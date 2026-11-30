@@ -104,3 +104,14 @@ test('natural photographic grading is cached, alpha preserving and only part of 
  assert.match(ui,/if\(isMoss\(\) && \(color==CARD \|\| color==CARD_2 \|\| color==BLUE\)\)/);
  assert.match(read('SkinPalette'),/0xffb6c393/);
 });
+
+test('interior finish uses cached photographic detail and smooth local light',()=>{
+ const moss=read('MossSurface'),grade=read('MossColorGrade');
+ assert.match(moss,/integrateCardAtlas\(image,texture\(c\)\)/);
+ assert.match(moss,/integrateRegion\(bitmap,\(i%2\)\*360,810\+\(i\/2\)\*430,360,430/);
+ assert.match(moss,/donor\.getPixels\(photo,0,tw,INTERIOR\.left,INTERIOR\.top,tw,th\)/);
+ assert.match(moss,/MossColorGrade\.integrateInterior\(row\[x\],row\[x\],local,/);
+ assert.match(grade,/1f-smooth\(\(y-40f\)\/70f\)/);
+ assert.match(grade,/if\(alpha<160\)return graded/);
+ assert.match(grade,/if\(mask<=0f\)return graded/);
+});
