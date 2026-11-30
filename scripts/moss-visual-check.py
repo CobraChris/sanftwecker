@@ -110,6 +110,12 @@ def other_screens(prefix):
     tap("Timer öffnen")
     find("Dehnen")
     capture(prefix+"-timers")
+    tap("Stoppuhr öffnen")
+    find("Meine Stoppuhren")
+    capture(prefix+"-stopwatch")
+    tap("Weltuhr öffnen")
+    find("Stadt zur Weltuhr hinzufügen")
+    capture(prefix+"-worldclock")
     tap("Wecker öffnen")
     find("Aktive Wecker: 0")
 

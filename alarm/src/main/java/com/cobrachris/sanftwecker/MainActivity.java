@@ -464,8 +464,8 @@ public final class MainActivity extends Activity {
             // conveys the real enabled state; never alter alarm scheduling.
             card.setAlpha(1f);
             UiKit.mossVariant(card,p.id);
-            card.setPadding(UiKit.dp(this,22),UiKit.dp(this,17),
-                    UiKit.dp(this,22),UiKit.dp(this,18));
+            card.setPadding(UiKit.dp(this,25),UiKit.dp(this,20),
+                    UiKit.dp(this,25),UiKit.dp(this,21));
         }
         // Two vertical tracks save a full row of height without reducing
         // the 48dp accessibility targets on overflow and alarm toggle.
