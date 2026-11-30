@@ -118,6 +118,11 @@ public final class ReminderActivity extends Activity {
         list.removeAllViews();
         for(ReminderStore.Item item:ReminderStore.all(this)){
             LinearLayout card=UiKit.card(this);
+            if(UiKit.isMoss()){
+                UiKit.mossCardFormat(card,2,item.id);
+                card.setPadding(UiKit.dp(this,24),UiKit.dp(this,22),
+                        UiKit.dp(this,24),UiKit.dp(this,23));
+            }
             card.addView(UiKit.heading(this,item.title));
             card.addView(UiKit.label(this,format.format(new Date(item.dueAt))+
                 (item.done?" · Erledigt":item.dueAt<System.currentTimeMillis()?
@@ -132,6 +137,7 @@ public final class ReminderActivity extends Activity {
                         13,UiKit.MUTED));
             Button edit=UiKit.button(this,"Erinnerung bearbeiten",false);
             edit.setOnClickListener(v->editor(item));
+            UiKit.mossButtonGap(this,card,edit);
             card.addView(edit);
             if(!item.done){
                 Button done=UiKit.button(this,"Erledigt",false);
@@ -149,7 +155,8 @@ public final class ReminderActivity extends Activity {
                     }
                     render();
                 });
-                card.addView(done);
+                UiKit.mossButtonGap(this,card,done);
+            card.addView(done);
                 Button later=UiKit.button(this,"In "+item.postponeMinutes+" Minuten erinnern",false);
                 later.setOnClickListener(v->{
                     ReminderScheduler.cancel(this,item.id);
@@ -162,7 +169,8 @@ public final class ReminderActivity extends Activity {
                     catch(RuntimeException e){toast("Genaue Alarme fehlen: "+e.getMessage());}
                     render();
                 });
-                card.addView(later);
+                UiKit.mossButtonGap(this,card,later);
+            card.addView(later);
             }
             Button delete=UiKit.button(this,"Erinnerung löschen",false);
             delete.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
@@ -178,6 +186,7 @@ public final class ReminderActivity extends Activity {
                     render();
                 })
                 .setNegativeButton("Abbrechen",null).show());
+            UiKit.mossButtonGap(this,card,delete);
             card.addView(delete);
             UiKit.placeCard(this,list,card);
         }

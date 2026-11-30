@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Synthetic Android emulator visual test, no personal data or production credentials."""
 import os
+import json
 import pathlib
 import re
 import subprocess
@@ -89,14 +90,40 @@ def seed():
     shell("run-as",PKG,"mkdir","-p","shared_prefs")
     adb("shell","-T","run-as "+PKG+" sh -c 'cat > shared_prefs/sanftwecker_settings_v3.xml'",data=ET.tostring(prefs,encoding="utf-8",xml_declaration=True))
 
+def seed_extra():
+    def write_pref(name,values):
+        root=ET.Element("map")
+        for tag,key,value in values:
+            if tag=="string":
+                ET.SubElement(root,tag,{"name":key}).text=str(value)
+            else:
+                ET.SubElement(root,tag,{"name":key,"value":str(value)})
+        adb("shell","-T","run-as "+PKG+" sh -c 'cat > shared_prefs/"+name+".xml'",data=ET.tostring(root,encoding="utf-8",xml_declaration=True))
+    timers=[dict(id=i,name=n,duration=ms,remaining=ms,state=0,favorite=True) for i,(n,ms) in enumerate([("Dehnen",120000),("Übungsdauer",45000),("Training",60000),("Pause",10000)],1)]
+    write_pref("sanftwecker_multi_timers_v1",[("string","items",json.dumps(timers)),("int","next_id",5),("boolean","screenshot_timers_20261107_imported","true")])
+    write_pref("sanftwecker_reminders_v1",[("int","last_id",1),("string","1_title","Pflanzen gießen"),("long","1_due",int(time.time()*1000)+86400000),("boolean","1_done","false")])
+
+def other_screens(prefix):
+    tap("Erinnerungen öffnen")
+    find("Pflanzen gießen")
+    capture(prefix+"-reminders")
+    tap("Timer öffnen")
+    find("Dehnen")
+    capture(prefix+"-timers")
+    tap("Wecker öffnen")
+    find("Aktive Wecker: 0")
+
 seed()
+seed_extra()
 launch()
 find("Morgenroutine")
 capture("original-home")
 detail("original")
+other_screens("original")
 choose("Moos – natürliche Fototexturen")
 capture("moss-home")
 detail("moss")
+other_screens("moss")
 shell("am","force-stop",PKG)
 launch()
 find("Morgenroutine")

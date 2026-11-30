@@ -124,6 +124,22 @@ public final class UiKit {
             ((MossSurface)card.getBackground()).setVariant(stableId);
     }
 
+    public static void mossCardFormat(View card,int format,int stableId){
+        if(isMoss()&&card.getBackground() instanceof MossSurface){
+            MossSurface surface=(MossSurface)card.getBackground();
+            surface.setCardFormat(format);
+            surface.setVariant(stableId);
+        }
+    }
+
+    public static void mossButtonGap(Activity c,LinearLayout parent,Button button){
+        if(isMoss()){
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+            p.topMargin=dp(c,5);
+            button.setLayoutParams(p);
+        }
+    }
+
     public static void placeCard(Activity c, LinearLayout parent, View card) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -152,7 +168,7 @@ public final class UiKit {
         b.setAllCaps(false);
         b.setTextColor(primary ? BG : TEXT);
         b.setTextSize(16);
-        b.setBackground(shape(primary ? BLUE : CARD_2, c, 16));
+        b.setBackground(shape(primary ? BLUE : CARD_2, c, isMoss()?26:16));
         b.setMinHeight(dp(c, 52));
         return b;
     }
@@ -170,7 +186,7 @@ public final class UiKit {
         TextView t = label(c, value, 14, selected ? BG : MUTED);
         t.setGravity(Gravity.CENTER);
         t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        t.setBackground(shape(selected ? BLUE : CARD_2, c, 12));
+        t.setBackground(shape(selected ? BLUE : CARD_2, c, isMoss()?18:12));
         t.setMinHeight(dp(c, 38));
         t.setMinWidth(dp(c, 36));
         return t;
@@ -178,7 +194,7 @@ public final class UiKit {
 
     public static void setChip(Activity c, TextView t, boolean selected) {
         t.setTextColor(selected ? BG : MUTED);
-        t.setBackground(shape(selected ? BLUE : CARD_2, c, 12));
+        t.setBackground(shape(selected ? BLUE : CARD_2, c, isMoss()?18:12));
     }
 
     public static Switch toggle(Activity c) {

@@ -72,3 +72,23 @@ test('organic cards use four bounded photographic variants with stable alarm IDs
  assert.ok(webp.length<300000);
  assert.equal(createHash('sha256').update(webp).digest('hex'),'850fbe72fd3587101f692226a97e24e27233f4b1a61c460b5bec7076a259d9f6');
 });
+
+test('material cards use portrait, tall and wide photo regions with uniform corner scaling',()=>{
+ const moss=read('MossSurface'), ui=read('UiKit');
+ assert.match(moss,/material=kind==Kind\.CARD\?materialTexture\(context\):null/);
+ assert.match(moss,/region\.set\(x,y,x\+360,y\+430\)/);
+ assert.match(moss,/region\.set\(0,1670,720,2380\)/);
+ assert.match(moss,/region\.set\(0,y,720,y\+270\)/);
+ assert.match(moss,/float scale=Math\.min\(w\/region\.width\(\),h\/region\.height\(\)\)/);
+ assert.match(moss,/canvas\.drawBitmap\(material,slice,dest,imagePaint\)/);
+ assert.match(read('TimerActivity'),/UiKit\.mossCardFormat\(card,1,t\.id\)/);
+ assert.match(read('ReminderActivity'),/UiKit\.mossCardFormat\(card,2,item\.id\)/);
+ assert.match(ui,/if\(isMoss\(\)&&card\.getBackground\(\) instanceof MossSurface\)/);
+ assert.match(moss,/if\(controls!=null\)materialControl\(canvas,true\)/);
+ for(const [name,sha] of [['moss_material_cards.webp','efc34ee939f63ea43ac15d487328fa0abf27f0f381cd333f8e7e718c12093d70'],['moss_material_controls.webp','76b9be488c5f9d65002a168ee73294b10f0d5b7bf08aff72246ccc8815ca997a']]){
+   const f=readFileSync(new URL('../alarm/src/main/res/drawable-nodpi/'+name,import.meta.url));
+   assert.equal(f.subarray(8,12).toString(),'WEBP');
+   assert.ok(f.length<300000);
+   assert.equal(createHash('sha256').update(f).digest('hex'),sha);
+ }
+});
