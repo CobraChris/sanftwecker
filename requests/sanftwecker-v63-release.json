@@ -1,0 +1,8 @@
+{
+  "confirmation": "SIGN_PHONE_AND_WATCH_V63_WITH_EXISTING_V62_CERTIFICATE",
+  "expected_version_code": 63,
+  "intent": "signed-native-wear-v63",
+  "request_id": "2026-11-30-v63-interior-finish-approved",
+  "source_sha": "0c6907c3b12fb534d1e46b6ae3be17942fcac697",
+  "watch_application_id": "com.cobrachris.sanftwecker"
+}
