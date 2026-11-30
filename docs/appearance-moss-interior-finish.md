@@ -1,0 +1,2 @@
+# Moos interior finish (30.11.2026)
+User requested final targeted interior refinement through signed APK. Preserve v62 palette, native controls, aspect-specific nine-slice geometry, data, alarm logic and Original appearance. Reuse existing photographed interior donor and region-local diffuse light to soften dark card areas; shadow-only smooth mask, preserved alpha and highlights, bounded detail. Cached decode-time work only; no new assets. Release v63 only after exact-head Android CI and actual emulator visual review. Physical device visual verification remains open.

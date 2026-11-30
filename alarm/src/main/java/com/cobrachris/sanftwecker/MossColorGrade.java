@@ -24,5 +24,22 @@ final class MossColorGrade {
         int bb=channel(gain*(y+(b-y)*saturation)+9f+16f*shadow*lift);
         return (alpha<<24)|(rr<<16)|(gg<<8)|bb;
     }
+    // Only opaque shadow pixels receive the additional material treatment.
+    static int integrateInterior(int source,int graded,float localLight,float photoDetail){
+        int alpha=source>>>24;
+        if(alpha<160)return graded;
+        float y=luma(source);
+        float mask=1f-smooth((y-40f)/70f);
+        mask*=smooth((alpha-160f)/95f);
+        if(mask<=0f)return graded;
+        float bounce=Math.max(0f,Math.min(11f,(localLight-y)*.16f));
+        float texture=Math.max(-7f,Math.min(7f,photoDetail))*.80f;
+        int r=channel((graded>>16&255)+mask*(2f+bounce*.70f+texture*.80f));
+        int g=channel((graded>>8&255)+mask*(6f+bounce+texture));
+        int b=channel((graded&255)+mask*(1f+bounce*.42f+texture*.56f));
+        return (alpha<<24)|(r<<16)|(g<<8)|b;
+    }
+    static float luma(int c){return .2126f*(c>>16&255)+.7152f*(c>>8&255)+.0722f*(c&255);}
+    private static float smooth(float x){x=Math.max(0f,Math.min(1f,x));return x*x*(3f-2f*x);}
     private static int channel(float x){return Math.max(0,Math.min(255,Math.round(x)));}
 }
