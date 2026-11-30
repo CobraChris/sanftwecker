@@ -27,6 +27,13 @@ final class MossSurface extends GradientDrawable {
     private static final Rect FOREST = new Rect(384,120,640,640);
     private static Bitmap photoAtlas;
     private static Bitmap organicAtlas;
+    private static Bitmap materialAtlas;
+    private static Bitmap controlsAtlas;
+    private final Bitmap material, controls;
+    private int cardFormat; // 0 auto, 1 portrait timer, 2 tall reminder
+    private final Rect region=new Rect();
+    private final int[] sx=new int[4],sy=new int[4];
+    private final float[] dx=new float[4],dy=new float[4];
     private final Bitmap organic;
     private int variant;
     private final Paint tone=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -51,10 +58,76 @@ final class MossSurface extends GradientDrawable {
         if(kind==Kind.ACCENT)setStroke(Math.max(1,Math.round(density)),0xff9fbc55);
         if(kind==Kind.SECONDARY)setStroke(Math.max(1,Math.round(density)),0xff52652c);
         artwork=texture(context);
-        organic=kind==Kind.CARD?organicTexture(context):null;
+        material=kind==Kind.CARD?materialTexture(context):null;
+        controls=(kind==Kind.ACCENT||kind==Kind.SECONDARY)?controlsTexture(context):null;
+        organic=kind==Kind.CARD&&material==null?organicTexture(context):null;
     }
 
     void setVariant(int value){variant=Math.floorMod(value,4);}
+    void setCardFormat(int value){cardFormat=value;}
+
+    private static synchronized Bitmap materialTexture(Context c){
+        if(materialAtlas==null)materialAtlas=decode(c,R.drawable.moss_material_cards,720,2380);
+        return materialAtlas;
+    }
+    private static synchronized Bitmap controlsTexture(Context c){
+        if(controlsAtlas==null)controlsAtlas=decode(c,R.drawable.moss_material_controls,256,200);
+        return controlsAtlas;
+    }
+    private static Bitmap decode(Context c,int id,int w,int h){
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        Bitmap image=BitmapFactory.decodeResource(c.getResources(),id,options);
+        if(image!=null&&(image.getWidth()!=w||image.getHeight()!=h)){image.recycle();return null;}
+        return image;
+    }
+
+    private void materialCard(Canvas canvas){
+        rect.set(getBounds());
+        if(rect.isEmpty())return;
+        float w=rect.width(),h=rect.height(),ratio=w/h;
+        int insetX,insetY;
+        if(cardFormat==1||(cardFormat==0&&ratio<.87f)){
+            int v=Math.floorMod(variant,4);
+            int x=(v%2)*360,y=810+(v/2)*430;
+            region.set(x,y,x+360,y+430);insetX=65;insetY=78;
+        }else if(cardFormat==2||ratio<1.6f){
+            region.set(0,1670,720,2380);insetX=110;insetY=103;
+        }else{
+            int y=Math.floorMod(variant,3)*270;
+            region.set(0,y,720,y+270);insetX=95;insetY=70;
+        }
+        // Uniform corner scale in both axes; adapt the center and straight
+        // segments independently. A portrait timer never uses a wide card.
+        float scale=Math.min(w/region.width(),h/region.height());
+        float capX=Math.min(w*.30f,insetX*scale),capY=Math.min(h*.30f,insetY*scale);
+        sx[0]=region.left;sx[1]=region.left+insetX;sx[2]=region.right-insetX;sx[3]=region.right;
+        sy[0]=region.top;sy[1]=region.top+insetY;sy[2]=region.bottom-insetY;sy[3]=region.bottom;
+        dx[0]=rect.left;dx[1]=rect.left+capX;dx[2]=rect.right-capX;dx[3]=rect.right;
+        dy[0]=rect.top;dy[1]=rect.top+capY;dy[2]=rect.bottom-capY;dy[3]=rect.bottom;
+        imagePaint.setAlpha(255);
+        for(int row=0;row<3;row++)for(int col=0;col<3;col++){
+            slice.set(sx[col],sy[row],sx[col+1],sy[row+1]);
+            dest.set(dx[col],dy[row],dx[col+1],dy[row+1]);
+            canvas.drawBitmap(material,slice,dest,imagePaint);
+        }
+    }
+
+    private void materialControl(Canvas canvas,boolean bright){
+        // Crop to the destination aspect, never elongate the photograph.
+        int top=bright?0:100;
+        float aspect=rect.width()/rect.height();
+        int sw=256,sh=100;
+        if(aspect>2.56f)sh=Math.max(1,Math.round(sw/aspect));
+        else sw=Math.max(1,Math.round(sh*aspect));
+        slice.set((256-sw)/2,top+(100-sh)/2,(256+sw)/2,top+(100+sh)/2);
+        imagePaint.setAlpha(bright?135:145);
+        canvas.drawBitmap(controls,slice,rect,imagePaint);
+        // Keep the text contrast of native controls and add a soft light/shadow lip.
+        tone.setColor(bright?0x12ffffff:0x160b1805);
+        canvas.drawRect(rect,tone);
+    }
 
     private static synchronized Bitmap organicTexture(Context context){
         if(organicAtlas!=null)return organicAtlas;
@@ -117,6 +190,10 @@ final class MossSurface extends GradientDrawable {
     }
 
     @Override public void draw(Canvas canvas){
+        if(kind==Kind.CARD && material!=null){
+            materialCard(canvas);
+            return;
+        }
         if(kind==Kind.CARD && organic!=null){
             organicCard(canvas);
             return;
@@ -150,13 +227,17 @@ final class MossSurface extends GradientDrawable {
                 part(canvas,BOTTOM,l,b-bottom,r,b,255);
                 break;
             case SECONDARY:
-                part(canvas,INTERIOR,l,t,r,b,48);
+                if(controls!=null)materialControl(canvas,false);
+                else part(canvas,INTERIOR,l,t,r,b,48);
                 break;
             case ACCENT:
                 // A light three-dimensional native button, with a restrained
                 // photographic highlight. Dark text remains high contrast.
-                part(canvas,TOP,l,t,r,t+Math.min(4*density,h*.13f),34);
-                part(canvas,INTERIOR,l,t,r,b,16);
+                if(controls!=null)materialControl(canvas,true);
+                else {
+                    part(canvas,TOP,l,t,r,t+Math.min(4*density,h*.13f),34);
+                    part(canvas,INTERIOR,l,t,r,b,16);
+                }
                 break;
         }
         canvas.restoreToCount(saved);

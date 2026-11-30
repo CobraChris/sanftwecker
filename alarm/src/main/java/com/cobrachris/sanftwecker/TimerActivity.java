@@ -170,6 +170,11 @@ public final class TimerActivity extends Activity {
         LinearLayout card=UiKit.card(this);
         card.setPadding(UiKit.dp(this,10),UiKit.dp(this,10),
                 UiKit.dp(this,10),UiKit.dp(this,12));
+        if(UiKit.isMoss()){
+            UiKit.mossCardFormat(card,1,t.id);
+            card.setPadding(UiKit.dp(this,13),UiKit.dp(this,15),
+                    UiKit.dp(this,13),UiKit.dp(this,17));
+        }
         LinearLayout top=UiKit.row(this);
         TextView star=UiKit.action(this,t.favorite?"★":"☆");
         star.setContentDescription(t.favorite?"Favorit entfernen":"Als Favorit markieren");
