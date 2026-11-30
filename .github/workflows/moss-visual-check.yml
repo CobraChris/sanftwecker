@@ -36,7 +36,18 @@ jobs:
           test -x "$SDK_BIN/sdkmanager" && test -x "$SDK_BIN/avdmanager"
           "$SDK_BIN/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo no | "$SDK_BIN/avdmanager" create avd --force -n moss_visual -k 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/moss-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$SDK_BIN/avdmanager" create avd --force -n moss_visual -p "$ANDROID_AVD_HOME/moss_visual.avd" -k 'system-images;android-35;google_apis;x86_64'
+          find "$ANDROID_USER_HOME" -maxdepth 3 -type f -name '*.ini' -print
+          test -s "$ANDROID_AVD_HOME/moss_visual.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/moss_visual.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/moss_visual.avd" > "$ANDROID_AVD_HOME/moss_visual.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx moss_visual
+          printf 'ANDROID_USER_HOME=%s\nANDROID_EMULATOR_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           EMU="$ANDROID_HOME/emulator/emulator"
           ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee emulator-dependencies.log
           "$EMU" -version
