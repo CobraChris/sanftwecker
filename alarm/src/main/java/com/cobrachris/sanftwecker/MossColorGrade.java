@@ -39,6 +39,24 @@ final class MossColorGrade {
         int b=channel((graded&255)+mask*(1f+bounce*.42f+texture*.56f));
         return (alpha<<24)|(r<<16)|(g<<8)|b;
     }
+    // Edge-aware local contrast in luminance, not a new color palette.
+    // Low-light reading areas and translucent contact shadows stay untouched.
+    static float rimAlphaWeight(int c){return smooth(((c>>>24)-160f)/95f);}
+    static int enhanceRim(int c,float fineMean,float broadMean){
+        float y=luma(c);
+        float mask=smooth((y-52f)/58f)*rimAlphaWeight(c);
+        if(mask<=0f)return c;
+        float detail=1.65f*(y-fineMean)+.65f*(y-broadMean);
+        detail=Math.max(-19f,Math.min(28f,detail));
+        float highlight=12f*smooth((y-70f)/62f);
+        float delta=mask*Math.max(-19f,Math.min(34f,detail+highlight));
+        // Add the same luminance offset to all channels; no saturation boost.
+        // Bound by channel headroom to preserve chroma even at the brightest tips.
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        delta=Math.max(-Math.min(r,Math.min(g,b)),Math.min(255-Math.max(r,Math.max(g,b)),delta));
+        int d=Math.round(delta);
+        return (c&0xff000000)|((r+d)<<16)|((g+d)<<8)|(b+d);
+    }
     static float luma(int c){return .2126f*(c>>16&255)+.7152f*(c>>8&255)+.0722f*(c&255);}
     private static float smooth(float x){x=Math.max(0f,Math.min(1f,x));return x*x*(3f-2f*x);}
     private static int channel(float x){return Math.max(0,Math.min(255,Math.round(x)));}
