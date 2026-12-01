@@ -1,0 +1,8 @@
+{
+  "confirmation": "SIGN_PHONE_AND_WATCH_V64_WITH_EXISTING_V63_CERTIFICATE",
+  "expected_version_code": 64,
+  "intent": "signed-native-wear-v64",
+  "request_id": "2026-12-01-v64-crisp-moss-approved",
+  "source_sha": "4b61a07cd2edb086f027784a1655e7b4405be892",
+  "watch_application_id": "com.cobrachris.sanftwecker"
+}
