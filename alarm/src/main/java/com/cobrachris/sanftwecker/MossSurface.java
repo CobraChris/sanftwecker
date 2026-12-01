@@ -82,7 +82,10 @@ final class MossSurface extends GradientDrawable {
         Bitmap image=BitmapFactory.decodeResource(c.getResources(),id,options);
         if(image!=null&&(image.getWidth()!=w||image.getHeight()!=h)){image.recycle();return null;}
         if(image!=null)gradeInPlace(image,surface);
-        if(image!=null&&surface==MossColorGrade.Surface.CARD)integrateCardAtlas(image,texture(c));
+        if(image!=null&&surface==MossColorGrade.Surface.CARD){
+            integrateCardAtlas(image,texture(c));
+            crispCardAtlas(image);
+        }
         return image;
     }
 
@@ -159,6 +162,66 @@ final class MossSurface extends GradientDrawable {
         }
     }
 
+    // Cached, region-local processing at source resolution. Five scanlines
+    // retain unmodified neighbours while writing the result in place.
+    // No additional decoded texture or work during draw().
+    private static void crispCardAtlas(Bitmap bitmap){
+        if(bitmap.getHeight()==2380){
+            for(int i=0;i<3;i++)crispRegion(bitmap,0,i*270,720,270);
+            for(int i=0;i<4;i++)crispRegion(bitmap,(i%2)*360,810+(i/2)*430,360,430);
+            crispRegion(bitmap,0,1670,720,710);
+        }else{
+            for(int i=0;i<4;i++)crispRegion(bitmap,0,i*300,720,300);
+        }
+    }
+
+    private static void readCrispRow(Bitmap bitmap,int left,int top,int w,
+            int[] pixels,float[] lum,float[] alpha){
+        bitmap.getPixels(pixels,0,w,left,top,w,1);
+        for(int x=0;x<w;x++){
+            lum[x]=MossColorGrade.luma(pixels[x]);
+            alpha[x]=MossColorGrade.rimAlphaWeight(pixels[x]);
+        }
+    }
+
+    private static void crispRegion(Bitmap bitmap,int left,int top,int w,int h){
+        int[][] raw=new int[5][w];
+        float[][] lum=new float[5][w],alpha=new float[5][w];
+        int[] out=new int[w];
+        for(int k=0;k<5;k++)readCrispRow(bitmap,left,top+Math.min(h-1,Math.max(0,k-2)),
+                w,raw[k],lum[k],alpha[k]);
+        for(int y=0;y<h;y++){
+            for(int x=0;x<w;x++){
+                int c=raw[2][x];
+                float center=lum[2][x];
+                if(center<=52f||alpha[2][x]<=0f){out[x]=c;continue;}
+                float sum=0f,weight=0f;
+                for(int yy=1;yy<=3;yy++)for(int xx=-1;xx<=1;xx++){
+                    int nx=Math.max(0,Math.min(w-1,x+xx));
+                    float a=alpha[yy][nx]*(yy==2?2f:1f)*(xx==0?2f:1f);
+                    sum+=a*lum[yy][nx];weight+=a;
+                }
+                float fine=weight>0f?sum/weight:center;
+                int lx=Math.max(0,x-2),rx=Math.min(w-1,x+2);
+                float wa=4f*alpha[2][x];
+                sum=wa*center;weight=wa;
+                sum+=alpha[0][x]*lum[0][x]+alpha[4][x]*lum[4][x]
+                        +alpha[2][lx]*lum[2][lx]+alpha[2][rx]*lum[2][rx];
+                weight+=alpha[0][x]+alpha[4][x]+alpha[2][lx]+alpha[2][rx];
+                float broad=weight>0f?sum/weight:center;
+                out[x]=MossColorGrade.enhanceRim(c,fine,broad);
+            }
+            bitmap.setPixels(out,0,w,left,top+y,w,1);
+            if(y+1<h){
+                int[] pr=raw[0];float[] lr=lum[0],ar=alpha[0];
+                for(int k=0;k<4;k++){raw[k]=raw[k+1];lum[k]=lum[k+1];alpha[k]=alpha[k+1];}
+                raw[4]=pr;lum[4]=lr;alpha[4]=ar;
+                // The bottom edge repeats the last original row, not a sharpened row.
+                readCrispRow(bitmap,left,top+Math.min(h-1,y+3),w,pr,lr,ar);
+            }
+        }
+    }
+
     private void materialCard(Canvas canvas){
         rect.set(getBounds());
         if(rect.isEmpty())return;
@@ -213,7 +276,8 @@ final class MossSurface extends GradientDrawable {
         options.inMutable=true;
         Bitmap loaded=BitmapFactory.decodeResource(context.getResources(),R.drawable.moss_organic_cards,options);
         if(loaded!=null&&loaded.getWidth()==720&&loaded.getHeight()==1200){
-            gradeInPlace(loaded,MossColorGrade.Surface.CARD);integrateCardAtlas(loaded,texture(context));organicAtlas=loaded;
+            gradeInPlace(loaded,MossColorGrade.Surface.CARD);integrateCardAtlas(loaded,texture(context));
+            crispCardAtlas(loaded);organicAtlas=loaded;
         }
         else if(loaded!=null)loaded.recycle();
         return organicAtlas;

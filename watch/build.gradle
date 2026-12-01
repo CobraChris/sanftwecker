@@ -8,8 +8,8 @@ android {
         applicationId 'com.cobrachris.sanftwecker'
         minSdk 30
         targetSdk 35
-        versionCode 63
-        versionName '0.9.44-watch'
+        versionCode 64
+        versionName '0.9.45-watch'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
