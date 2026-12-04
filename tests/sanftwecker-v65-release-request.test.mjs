@@ -69,8 +69,8 @@ test('v65 protected release compares signed phone and Watch to exact v64 assets'
     assert.doesNotMatch(yml,/workflow_dispatch:|pull_request_target:|genkeypair/);
     assert.equal(EXPECTED_CODE,65);
     assert.equal(EXPECTED_PACKAGE,'com.cobrachris.sanftwecker');
-    assert.equal(PHONE_V64_SHA256.length,65);
-    assert.equal(WATCH_V64_SHA256.length,65);
+    assert.equal(PHONE_V64_SHA256.length,64);
+    assert.equal(WATCH_V64_SHA256.length,64);
 });
 test('phone and watch versionCode 65 preserve application IDs',()=>{
     for(const module of ['alarm','watch']){
