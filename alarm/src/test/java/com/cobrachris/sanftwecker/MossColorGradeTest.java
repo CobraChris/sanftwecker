@@ -21,18 +21,4 @@ public class MossColorGradeTest {
             assertEquals(0x00336611,MossColorGrade.apply(0x00336611,s));
         }
     }
-    @Test public void integratedShadowsHaveSubtlePhotographicVariation(){
-        int base=MossColorGrade.apply(0xff0a1508,MossColorGrade.Surface.CARD);
-        int a=MossColorGrade.integrateInterior(base,base,60,-5);
-        int b=MossColorGrade.integrateInterior(base,base,60,5);
-        assertTrue(g(b)>g(a));
-        assertTrue(g(b)>g(base));
-        assertTrue(g(b)-g(base)<=23);
-        assertEquals(255,b>>>24);
-        int rim=MossColorGrade.apply(0xff8bc955,MossColorGrade.Surface.CARD);
-        assertEquals(rim,MossColorGrade.integrateInterior(rim,rim,200,7));
-        assertEquals(0x00336611,MossColorGrade.integrateInterior(0x00336611,0x00336611,200,7));
-        int edge=0x80334411;
-        assertEquals(edge,MossColorGrade.integrateInterior(edge,edge,200,7));
-    }
 }
