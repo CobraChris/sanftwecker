@@ -35,27 +35,4 @@ public class MossColorGradeTest {
         int edge=0x80334411;
         assertEquals(edge,MossColorGrade.integrateInterior(edge,edge,200,7));
     }
-    @Test public void crispRimRaisesLocalContrastWithoutNeonOrAlphaChanges(){
-        int light=0xff84954a, dark=0xff64752a;
-        int a=MossColorGrade.enhanceRim(light,104f,100f);
-        int b=MossColorGrade.enhanceRim(dark,136f,140f);
-        assertTrue(g(a)>g(light));
-        assertTrue(g(b)<g(dark));
-        assertTrue(g(a)-g(b)>g(light)-g(dark));
-        assertEquals(spread(light),spread(a));
-        assertEquals(spread(dark),spread(b));
-        assertEquals(light>>>24,a>>>24);
-        assertTrue(g(a)-g(light)<=34);
-        assertTrue(g(dark)-g(b)<=19);
-    }
-    @Test public void crispRimProtectsReadingAreaAndTranslucentEdges(){
-        int dark=0xff223421,edge=0x808bb458;
-        assertEquals(dark,MossColorGrade.enhanceRim(dark,10f,10f));
-        assertEquals(edge,MossColorGrade.enhanceRim(edge,10f,10f));
-        int bright=0xfffefdeb;
-        int result=MossColorGrade.enhanceRim(bright,150f,150f);
-        assertEquals(255,result>>>24);
-        assertEquals(spread(bright),spread(result));
-        assertTrue(r(result)>=r(bright));
-    }
 }

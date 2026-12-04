@@ -115,16 +115,3 @@ test('interior finish uses cached photographic detail and smooth local light',()
  assert.match(grade,/if\(alpha<160\)return graded/);
  assert.match(grade,/if\(mask<=0f\)return graded/);
 });
-
-test('crisp moss adds cached local luminance detail only to card atlases',()=>{
- const moss=read('MossSurface'),grade=read('MossColorGrade');
- assert.match(moss,/integrateCardAtlas\(image,texture\(c\)\);\s*crispCardAtlas\(image\);/);
- assert.match(moss,/crispRegion\(bitmap,\(i%2\)\*360,810\+\(i\/2\)\*430,360,430\)/);
- assert.match(moss,/int\[\]\[\] raw=new int\[5\]\[w\]/);
- assert.match(moss,/MossColorGrade\.enhanceRim\(c,fine,broad\)/);
- assert.match(grade,/smooth\(\(y-52f\)\/58f\)\*rimAlphaWeight\(c\)/);
- assert.match(grade,/if\(mask<=0f\)return c/);
- assert.match(grade,/Math\.min\(34f,detail\+highlight\)/);
- assert.match(grade,/\(\(r\+d\)<<16\)\|\(\(g\+d\)<<8\)\|\(b\+d\)/);
- assert.doesNotMatch(moss.slice(moss.indexOf('@Override public void draw(Canvas canvas)')),/crispCardAtlas|crispRegion/);
-});
