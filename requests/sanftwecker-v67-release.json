@@ -1,0 +1,8 @@
+{
+  "confirmation": "SIGN_PHONE_AND_WATCH_V67_WITH_EXISTING_V66_CERTIFICATE",
+  "expected_version_code": 67,
+  "intent": "signed-native-wear-v67",
+  "request_id": "2026-12-20-sanftwecker-v67-original-signer",
+  "source_sha": "a2d9e81dd0fe8662c0fbdd28c14c64e10be2c461",
+  "watch_application_id": "com.cobrachris.sanftwecker"
+}
