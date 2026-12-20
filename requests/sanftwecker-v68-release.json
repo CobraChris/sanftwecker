@@ -1,0 +1,8 @@
+{
+  "confirmation": "SIGN_PHONE_AND_WATCH_V68_WITH_EXISTING_V67_CERTIFICATE",
+  "expected_version_code": 68,
+  "intent": "signed-native-wear-v68",
+  "request_id": "2026-12-20-reminder-first-occurrence-v68",
+  "source_sha": "28fabd4abc74bae7369e0ca5b8f5a3e19d4ecd80",
+  "watch_application_id": "com.cobrachris.sanftwecker"
+}
