@@ -32,6 +32,8 @@ public final class WatchReminderOptionsActivity extends Activity {
         caption.setText("Wann wieder erinnern?");
         caption.setGravity(Gravity.CENTER);
         column.addView(caption);
+        add(column,width,"Erledigt",id,due,-2);
+        add(column,width,"In 5 Minuten",id,due,5);
         add(column,width,"In 10 Minuten",id,due,10);
         add(column,width,"In 30 Minuten",id,due,30);
         add(column,width,"In 60 Minuten",id,due,60);
@@ -51,7 +53,7 @@ public final class WatchReminderOptionsActivity extends Activity {
             width,LinearLayout.LayoutParams.WRAP_CONTENT));
         button.setOnClickListener(v->{
             Intent cmd=new Intent(this,WatchReminderService.class)
-                .setAction(delay==0?WatchReminderService.USER_STOP:
+                .setAction(delay==-2?WatchReminderService.DONE:delay==0?WatchReminderService.USER_STOP:
                     WatchReminderService.CHOICE)
                 .putExtra("id",id).putExtra("due",due)
                 .putExtra("choice",delay);

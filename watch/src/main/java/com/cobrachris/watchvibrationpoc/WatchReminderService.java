@@ -132,12 +132,14 @@ public final class WatchReminderService extends Service {
     private PendingIntent action(String which,int request){
         Intent intent=new Intent(this,WatchReminderService.class).setAction(which)
             .putExtra("id",id).putExtra("due",due);
+        intent.setData(android.net.Uri.parse("sanftwecker://watch-reminder/"+id+"/"+due+"/"+which));
         return PendingIntent.getService(this,request,intent,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
     private PendingIntent options(){
         Intent open=new Intent(this,WatchReminderOptionsActivity.class)
             .putExtra("id",id).putExtra("due",due);
+        open.setData(android.net.Uri.parse("sanftwecker://watch-reminder/"+id+"/"+due+"/options"));
         return PendingIntent.getActivity(this,49511,open,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
@@ -145,11 +147,12 @@ public final class WatchReminderService extends Service {
         Notification notification=new Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Erinnerung")
-            .setContentText("10 / 30 / 60 Minuten / morgen / stoppen")
+            .setContentText("Erledigen, später erinnern oder stoppen")
             .setContentIntent(options())
             .setFullScreenIntent(options(),true)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
+            .setLocalOnly(true)
             .addAction(new Notification.Action.Builder(
                 android.R.drawable.ic_input_add,"Erledigt",action(DONE,49501)).build())
             .addAction(new Notification.Action.Builder(
@@ -161,16 +164,32 @@ public final class WatchReminderService extends Service {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
     }
     private void reply(String action){
+        final int requestId=id;
+        final long requestDue=due;
         final String message=id+":"+due+":"+action;
         try{
-            Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes->{
-                for(com.google.android.gms.wearable.Node node:nodes)
-                    Wearable.getMessageClient(this).sendMessage(node.getId(),
-                        "/sanftwecker/reminder/v1/action",
-                        message.getBytes(StandardCharsets.UTF_8));
-            });
+            com.google.android.gms.wearable.PutDataRequest request=
+                com.google.android.gms.wearable.PutDataRequest.create(
+                    "/sanftwecker/reminder/v1/queued-action/"+id+"/"+due+"/"+action)
+                    .setData(message.getBytes(StandardCharsets.UTF_8)).setUrgent();
+            Wearable.getDataClient(this).putDataItem(request)
+                .addOnSuccessListener(saved->{
+                    getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
+                        .edit().putLong("id_"+requestId,requestDue).apply();
+                    android.widget.Toast.makeText(this,"Aktion gespeichert – wird synchronisiert",
+                        android.widget.Toast.LENGTH_SHORT).show();
+                    Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes->{
+                        for(com.google.android.gms.wearable.Node node:nodes)
+                            Wearable.getMessageClient(this).sendMessage(node.getId(),
+                                "/sanftwecker/reminder/v1/action",message.getBytes(StandardCharsets.UTF_8));
+                    });
+                    if(id==requestId&&due==requestDue)stopLocal();
+                }).addOnFailureListener(error->
+                    android.widget.Toast.makeText(this,"Aktion nicht gespeichert – erneut versuchen",
+                        android.widget.Toast.LENGTH_LONG).show());
         }catch(RuntimeException e){
             Log.w("SanftweckerWatch","Reminder request not delivered",e);
+            android.widget.Toast.makeText(this,"Aktion nicht gespeichert",android.widget.Toast.LENGTH_LONG).show();
         }
     }
     private void stopLocal(){
@@ -222,20 +241,20 @@ public final class WatchReminderService extends Service {
         long when=intent.getLongExtra("due",0);
         if(CHOICE.equals(action)){
             int minutes=intent.getIntExtra("choice",0);
-            if(minutes!=10&&minutes!=30&&minutes!=60&&minutes!=-1)
+            if(minutes!=5&&minutes!=10&&minutes!=30&&minutes!=60&&minutes!=-1)
                 return START_NOT_STICKY;
             if(requestedId!=id||when!=due||due<=0)return START_NOT_STICKY;
             reply(minutes==-1?"tomorrow":"later"+minutes);
-            stopLocal();
             return START_NOT_STICKY;
         }
         if(DONE.equals(action)||LATER.equals(action)||USER_STOP.equals(action)){
             if(requestedId!=id||when!=due||due<=0)return START_NOT_STICKY;
             reply(DONE.equals(action)?"done":LATER.equals(action)?"later":"stop");
-            stopLocal();
             return START_NOT_STICKY;
         }
         if(STOP.equals(action)){
+            getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
+                .edit().putLong("id_"+requestedId,when).apply();
             if(requestedId==id&&when==due)stopLocal();
             return START_NOT_STICKY;
         }
@@ -255,6 +274,8 @@ public final class WatchReminderService extends Service {
         // Legacy and extended packets describe the same reminder: do not restart
         // vibration or alter phase when a duplicate packet arrives.
         if(id==requestedId&&due==when){
+            int suppliedPostpone=intent.getIntExtra("postpone",0);
+            if(suppliedPostpone==60)postponeMinutes=60;
             int supplied=intent.getIntExtra("autostop",0);
             if(supplied>0 && supplied!=autoStopMinutes){
                 autoStopMinutes=supplied;
@@ -280,7 +301,7 @@ public final class WatchReminderService extends Service {
         pulses=Math.max(1,Math.min(30,intent.getIntExtra("pulses",6)));
         interval=Math.max(1,Math.min(60,intent.getIntExtra("interval",5)));
         postponeMinutes=intent.getIntExtra("postpone",10);
-        if(postponeMinutes!=5&&postponeMinutes!=10&&postponeMinutes!=30)postponeMinutes=10;
+        if(postponeMinutes!=5&&postponeMinutes!=10&&postponeMinutes!=30&&postponeMinutes!=60)postponeMinutes=10;
         played=0;
         autoStopMinutes=intent.getIntExtra("autostop",0);
         if(autoStopMinutes<1||autoStopMinutes>30)autoStopMinutes=3;

@@ -22,9 +22,11 @@ public final class ReminderWatchBridge {
         AlarmProfile reference=ReminderAlarmConfig.profile(c);
         String payload=item.id+":"+item.dueAt+":"+(reference.cascadeEnabled?"1":"0")+":"+
             reference.watchIntensity+":"+Math.max(1,reference.watchPulses)+":"+
-            reference.watchIntervalSeconds+":"+item.postponeMinutes;
+            reference.watchIntervalSeconds+":"+(item.postponeMinutes==60?10:item.postponeMinutes);
         String shared=payload+":1";
         String detailed=shared+":"+reference.autoStopMinutes;
+        if(item.postponeMinutes==60)detailed=payload.substring(0,payload.lastIndexOf(':'))+":60:1:"+reference.autoStopMinutes;
+        final String modern=detailed;
         try{
             Wearable.getNodeClient(c).getConnectedNodes().addOnSuccessListener(nodes->{
                 for(com.google.android.gms.wearable.Node node:nodes){
@@ -32,7 +34,7 @@ public final class ReminderWatchBridge {
                     // receive the old 8- and 7-field packets as compatibility.
                     if(START.equals(path)){
                         Wearable.getMessageClient(c).sendMessage(node.getId(),path,
-                            detailed.getBytes(StandardCharsets.UTF_8))
+                            modern.getBytes(StandardCharsets.UTF_8))
                             .addOnSuccessListener(sent->{
                                 ReminderPlaybackStatus.watchSent(c,item.id,item.dueAt);
                                 AlarmRepository.diagnostic(c,"Erinnerung an Wear OS gesendet (noch nicht bestätigt): "+item.id);

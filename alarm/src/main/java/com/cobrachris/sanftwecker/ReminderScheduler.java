@@ -23,6 +23,8 @@ public final class ReminderScheduler {
     public static PendingIntent pending(Context c,int id,long due,String action){
         Intent i=new Intent(c,ReminderReceiver.class).setAction(action)
             .putExtra(ID,id).putExtra(DUE,due);
+        if(!FIRE.equals(action)&&!ESCALATE.equals(action))
+            i.setData(android.net.Uri.parse("sanftwecker://reminder/"+id+"/"+due+"/"+action));
         int offset=ESCALATE.equals(action)?10000:DONE.equals(action)?20000:
                 LATER.equals(action)?30000:STOP.equals(action)?40000:0;
         return PendingIntent.getBroadcast(c,BASE+offset+id,i,
@@ -30,11 +32,12 @@ public final class ReminderScheduler {
     }
     /** Distinct immutable choices are checked again against the live occurrence. */
     public static PendingIntent choice(Context c,int id,long due,int minutes){
-        if(minutes!=10&&minutes!=30&&minutes!=60&&minutes!=-1)
+        if(minutes!=5&&minutes!=10&&minutes!=30&&minutes!=60&&minutes!=-1)
             throw new IllegalArgumentException("Ungültige Erinnerungsauswahl");
         Intent intent=new Intent(c,ReminderReceiver.class).setAction(CHOICE)
             .putExtra(ID,id).putExtra(DUE,due).putExtra(DELAY,minutes);
-        int slot=minutes==-1?4:minutes==10?1:minutes==30?2:3;
+        intent.setData(android.net.Uri.parse("sanftwecker://reminder/"+id+"/"+due+"/"+minutes));
+        int slot=minutes==5?5:minutes==-1?4:minutes==10?1:minutes==30?2:3;
         return PendingIntent.getBroadcast(c,200000+slot*10000+id,intent,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
@@ -65,8 +68,11 @@ public final class ReminderScheduler {
     public static void restore(Context c){
         for(ReminderStore.Item item:ReminderStore.all(c)){
             if(item.done)continue;
+            if(ReminderStore.stopped(c,item.id,item.dueAt)){ReminderNotice.show(c,item,false);continue;}
             if(item.dueAt>System.currentTimeMillis()){
-                try{schedule(c,item.id);}catch(RuntimeException ignored){}
+                try{schedule(c,item.id);}catch(RuntimeException error){
+                    AlarmRepository.diagnostic(c,"WARNUNG: Erinnerung "+item.id+" nicht wiederhergestellt");
+                }
             }else{
                 // Missed reminders are retained as open, never silently marked done.
                 ReminderNotice.show(c,item,false);
