@@ -15,8 +15,8 @@ test('all five visual tabs keep their historical target identities',()=>{
 
 test('reminders are edited in place with fields prefilled and prior state restored on failure',()=>{
     const activity=phone('ReminderActivity'),store=phone('ReminderStore');
-    assert.match(activity,/Button edit=UiKit.button\(this,"Erinnerung bearbeiten"/);
-    assert.match(activity,/edit.setOnClickListener\(v->editor\(item\)\)/);
+    assert.match(activity,/name.setOnClickListener\(v->editor\(item\)\)/);
+    assert.match(activity,/name.setOnClickListener\(v->editor\(item\)\)/);
     assert.match(activity,/editingId=existing==null\?-1:existing.id/);
     // Existing saved alarm-related fields remain unchanged but can no longer
     // override the real Testwecker's active output.
@@ -107,3 +107,4 @@ test('post-update permission warning only if Android reports missing special acc
     assert.match(phone('SetupAssistantActivity'),/PostUpdatePermissionNotice.clear\(this\)/);
     assert.doesNotMatch(notice,/grantPermission|setPermissionGrantState/);
 });
+

@@ -70,6 +70,7 @@ public final class ReminderNotice {
                 .setCategory(cascade?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER)
                 .setPriority(Notification.PRIORITY_MAX)
                 .setOnlyAlertOnce(true)
+                .setLocalOnly(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(false)
                 .setOngoing(false)

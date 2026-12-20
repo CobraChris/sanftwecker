@@ -32,7 +32,11 @@ public final class ReminderActivity extends Activity {
     private final Handler uiHandler=new Handler(Looper.getMainLooper());
     private EditText title;
     private TextView whenLabel;
-    private Spinner recurrence,postpone;
+    private Spinner postpone;
+    private Button repeatButton;
+    private int repeatValue;
+    private boolean archiveExpanded;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->uiHandler.post(this::render);
     private long chosenAt;
     private int editingId=-1;
     private boolean timeConfirmed;
@@ -48,24 +52,36 @@ public final class ReminderActivity extends Activity {
         LinearLayout root=UiKit.mainColumn(this);
         ClockTabs.add(this,root,ClockTabs.REMINDERS);
         root.addView(UiKit.heading(this,"Erinnerungen"));
-        root.addView(UiKit.label(this,"Offen bis Erledigt – Stoppen beendet nur den Alarm.",14,UiKit.MUTED));
+        
         watchVersionLabel=UiKit.label(this,"Galaxy Watch: Version wird geprüft",13,UiKit.MUTED);
         root.addView(watchVersionLabel);
-        Button newButton=UiKit.button(this,"+ Neue Erinnerung",true);
-        root.addView(newButton);
-        newButton.setOnClickListener(v->editor(null));
         list=UiKit.column(this);
         root.addView(list);
-        setContentView(ClockTabs.pin(this,root,UiKit.scroll(this,root)));
+        root.setPadding(root.getPaddingLeft(),root.getPaddingTop(),root.getPaddingRight(),
+                root.getPaddingBottom()+UiKit.dp(this,72));
+        android.widget.FrameLayout page=new android.widget.FrameLayout(this);
+        page.addView(UiKit.scroll(this,root));
+        Button newButton=UiKit.button(this,"+",true);
+        newButton.setTextSize(26);
+        newButton.setContentDescription("Neue Erinnerung");
+        android.widget.FrameLayout.LayoutParams fab=new android.widget.FrameLayout.LayoutParams(
+                UiKit.dp(this,56),UiKit.dp(this,56),android.view.Gravity.BOTTOM|android.view.Gravity.END);
+        fab.setMargins(0,0,UiKit.dp(this,16),UiKit.dp(this,16));
+        page.addView(newButton,fab);
+        newButton.setOnClickListener(v->editor(null));
+        setContentView(ClockTabs.pin(this,root,page));
         render();
     }
     @Override protected void onResume(){
         super.onResume();
+        ReminderStore.prefs(this).registerOnSharedPreferenceChangeListener(changes);
         if(list!=null)render();
         renderWatchVersion();
         requestWatchVersion();
+        WearPhoneListener.retryQueued(this);
     }
     @Override protected void onPause(){
+        ReminderStore.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);
         uiHandler.removeCallbacksAndMessages(null);
         super.onPause();
     }
@@ -89,7 +105,7 @@ public final class ReminderActivity extends Activity {
         long phone=phoneVersion();
         watchVersionLabel.setText("Galaxy Watch v"+code+
                 (phone>0&&code<phone?" – Update auf v"+phone+" erforderlich":
-                phone>0&&code==phone?" – mit Handy synchron":" – Version geprüft"));
+                phone>0&&code==phone?" – gleiche Version":" – Version geprüft"));
     }
     private void requestWatchVersion(){
         android.content.SharedPreferences p=getSharedPreferences(
@@ -115,82 +131,156 @@ public final class ReminderActivity extends Activity {
         }
     }
     private void render(){
+        if(list==null)return;
         list.removeAllViews();
-        for(ReminderStore.Item item:ReminderStore.all(this)){
-            LinearLayout card=UiKit.card(this);
-            if(UiKit.isMoss()){
-                UiKit.mossCardFormat(card,2,item.id);
-                card.setPadding(UiKit.dp(this,24),UiKit.dp(this,22),
-                        UiKit.dp(this,24),UiKit.dp(this,23));
+        java.util.List<ReminderStore.Item> items=ReminderStore.all(this);
+        java.util.List<ReminderStore.Completion> history=ReminderStore.history(this);
+        int open=0,archived=history.size();
+        for(ReminderStore.Item item:items){if(item.done)archived++;else open++;}
+        list.addView(UiKit.label(this,"Offen ("+open+")",16,UiKit.TEXT));
+        if(open==0)list.addView(UiKit.label(this,"Keine offenen Erinnerungen",14,UiKit.MUTED));
+        long now=System.currentTimeMillis();
+        int lastGroup=-1;
+        Calendar tomorrow=Calendar.getInstance();
+        tomorrow.add(Calendar.DAY_OF_YEAR,1);
+        tomorrow.set(Calendar.HOUR_OF_DAY,0);tomorrow.set(Calendar.MINUTE,0);
+        tomorrow.set(Calendar.SECOND,0);tomorrow.set(Calendar.MILLISECOND,0);
+        for(ReminderStore.Item item:items){
+            if(item.done)continue;
+            int group=item.dueAt<now?0:item.dueAt<tomorrow.getTimeInMillis()?1:2;
+            if(group!=lastGroup){
+                list.addView(UiKit.label(this,new String[]{"Überfällig","Heute","Bevorstehend"}[group],13,UiKit.MUTED));
+                lastGroup=group;
             }
-            card.addView(UiKit.heading(this,item.title));
-            card.addView(UiKit.label(this,format.format(new Date(item.dueAt))+
-                (item.done?" · Erledigt":item.dueAt<System.currentTimeMillis()?
-                " · Überfällig":" · Offen")+
-                " · Ausgabe wie Testwecker"+
-                (item.repeat==1?" · Täglich":item.repeat==2?" · Wöchentlich":""),14,UiKit.MUTED));
-            // This reflects the last real device attempt, not an assumed
-            // outcome from passing source-code/CI tests.
-            String status=ReminderPlaybackStatus.summary(this,item.id,item.dueAt);
-            if(!status.isEmpty())
-                card.addView(UiKit.label(this,"Letzter Auslöseversuch: "+status,
-                        13,UiKit.MUTED));
-            Button edit=UiKit.button(this,"Erinnerung bearbeiten",false);
-            edit.setOnClickListener(v->editor(item));
-            UiKit.mossButtonGap(this,card,edit);
-            card.addView(edit);
-            if(!item.done){
-                Button done=UiKit.button(this,"Erledigt",false);
-                done.setOnClickListener(v->{
-                    ReminderStore.complete(this,item.id);
-                    ReminderScheduler.cancel(this,item.id);
-                    ReminderNotice.clear(this,item.id);
-                    ReminderWatchBridge.stop(this,item);
-                    ReminderToneService.stop(this,item);
-                    PhoneVibration.stopReminder(this,item.id,item.dueAt);
-                    ReminderStore.Item next=ReminderStore.get(this,item.id);
-                    if(next!=null&&!next.done){
-                        try{ReminderScheduler.schedule(this,next.id);}
-                        catch(RuntimeException failure){toast("Nächste Erinnerung nicht planbar");}
-                    }
-                    render();
-                });
-                UiKit.mossButtonGap(this,card,done);
-            card.addView(done);
-                Button later=UiKit.button(this,"In "+item.postponeMinutes+" Minuten erinnern",false);
-                later.setOnClickListener(v->{
-                    ReminderScheduler.cancel(this,item.id);
-                    ReminderNotice.clear(this,item.id);
-                    ReminderWatchBridge.stop(this,item);
-                    ReminderToneService.stop(this,item);
-                    PhoneVibration.stopReminder(this,item.id,item.dueAt);
-                    ReminderStore.postpone(this,item.id,System.currentTimeMillis()+item.postponeMinutes*60_000L);
-                    try{ReminderScheduler.schedule(this,item.id);}
-                    catch(RuntimeException e){toast("Genaue Alarme fehlen: "+e.getMessage());}
-                    render();
-                });
-                UiKit.mossButtonGap(this,card,later);
-            card.addView(later);
+            renderCard(item,now);
+        }
+        Button archive=UiKit.button(this,(archiveExpanded?"▾":"▸")+" Erledigt ("+archived+")",false);
+        archive.setOnClickListener(v->{archiveExpanded=!archiveExpanded;render();});
+        list.addView(archive);
+        if(archiveExpanded){
+            for(int i=items.size()-1;i>=0;i--)
+                if(items.get(i).done)renderCard(items.get(i),now);
+            for(ReminderStore.Completion completion:history){
+                LinearLayout card=UiKit.card(this);
+                card.setPadding(UiKit.dp(this,20),UiKit.dp(this,10),UiKit.dp(this,20),UiKit.dp(this,12));
+                LinearLayout line=UiKit.row(this);
+                TextView text=UiKit.label(this,completion.title+"\n"+format.format(new Date(completion.dueAt))+" · Erledigt",14,UiKit.TEXT);
+                line.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+                TextView remove=UiKit.action(this,"⋮");
+                remove.setContentDescription("Archivierten Termin löschen");
+                remove.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
+                    .setTitle("Archivierten Termin löschen?")
+                    .setPositiveButton("Löschen",(d,i)->{ReminderStore.removeHistory(this,completion);render();})
+                    .setNegativeButton("Abbrechen",null).show());
+                line.addView(remove);card.addView(line);UiKit.placeCard(this,list,card);
             }
-            Button delete=UiKit.button(this,"Erinnerung löschen",false);
-            delete.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-                .setTitle("Erinnerung löschen?")
-                .setMessage(item.title)
-                .setPositiveButton("Löschen",(d,w)->{
-                    ReminderScheduler.cancel(this,item.id);
-                    ReminderNotice.clear(this,item.id);
-                    ReminderWatchBridge.stop(this,item);
-                    ReminderToneService.stop(this,item);
-                    PhoneVibration.stopReminder(this,item.id,item.dueAt);
-                    ReminderStore.delete(this,item.id);
-                    render();
-                })
-                .setNegativeButton("Abbrechen",null).show());
-            UiKit.mossButtonGap(this,card,delete);
-            card.addView(delete);
-            UiKit.placeCard(this,list,card);
         }
     }
+    private void renderCard(ReminderStore.Item item,long now){
+        LinearLayout card=UiKit.card(this);
+        if(UiKit.isMoss())UiKit.mossCardFormat(card,2,item.id);
+        card.setPadding(UiKit.dp(this,20),UiKit.dp(this,10),UiKit.dp(this,20),UiKit.dp(this,12));
+        LinearLayout header=UiKit.row(this);
+        TextView name=UiKit.heading(this,item.title);
+        name.setTextSize(17);name.setMinHeight(UiKit.dp(this,48));
+        name.setOnClickListener(v->editor(item));
+        name.setContentDescription(item.title+", bearbeiten");
+        header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView menu=UiKit.action(this,"⋮");
+        menu.setContentDescription("Optionen für "+item.title);
+        menu.setOnClickListener(v->{
+            android.widget.PopupMenu popup=new android.widget.PopupMenu(this,menu);
+            popup.getMenu().add("Bearbeiten").setOnMenuItemClickListener(i->{editor(item);return true;});
+            popup.getMenu().add("Auslösedetails").setOnMenuItemClickListener(i->{
+                String status=ReminderPlaybackStatus.summary(this,item.id,item.dueAt);
+                new android.app.AlertDialog.Builder(this).setTitle(item.title)
+                    .setMessage("Ausgabe wie Testwecker\nLetzter Auslöseversuch: "+
+                        (status.isEmpty()?"Noch nicht erfasst":status))
+                    .setPositiveButton("Schließen",null).show();
+                return true;
+            });
+            if(!item.done)popup.getMenu().add("Später erinnern …").setOnMenuItemClickListener(i->{chooseDelay(item);return true;});
+            popup.getMenu().add("Löschen").setOnMenuItemClickListener(i->{delete(item);return true;});
+            popup.show();
+        });
+        header.addView(menu);
+        card.addView(header);
+        card.addView(UiKit.label(this,format.format(new Date(item.dueAt))+
+                (item.done?" · Erledigt":item.dueAt<now?" · Überfällig":"")+
+                (item.repeat==0?"":" · "+ReminderRepeat.label(item.repeat)),14,
+                !item.done&&item.dueAt<now?0xffe6b487:UiKit.MUTED));
+        if(!item.done){
+            LinearLayout actions=UiKit.row(this);
+            Button done=UiKit.button(this,"Erledigt",true);
+            done.setTextSize(14);
+            done.setOnClickListener(v->dispatch(item,ReminderScheduler.DONE,0));
+            Button later=UiKit.button(this,"+ "+item.postponeMinutes+" Min.",false);
+            later.setTextSize(14);
+            later.setOnClickListener(v->dispatch(item,ReminderScheduler.LATER,0));
+            later.setOnLongClickListener(v->{chooseDelay(item);return true;});
+            LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);
+            left.rightMargin=UiKit.dp(this,6);
+            actions.addView(done,left);
+            actions.addView(later,new LinearLayout.LayoutParams(0,-2,1));
+            card.addView(actions);
+        }
+        UiKit.placeCard(this,list,card);
+    }
+    private void chooseDelay(ReminderStore.Item item){
+        new android.app.AlertDialog.Builder(this).setTitle("Erneut erinnern")
+            .setItems(new String[]{"5 Minuten","10 Minuten","30 Minuten","60 Minuten","Morgen"},
+                (d,i)->dispatch(item,ReminderScheduler.CHOICE,new int[]{5,10,30,60,-1}[i])).show();
+    }
+    private void dispatch(ReminderStore.Item item,String action,int delay){
+        if((ReminderScheduler.CHOICE.equals(action)||ReminderScheduler.LATER.equals(action))&&!AlarmScheduler.canSchedule(this)){
+            toast("Genaue Alarme fehlen – im Einrichtungsassistenten erlauben.");return;
+        }
+        new ReminderReceiver().onReceive(this,new Intent(this,ReminderReceiver.class).setAction(action)
+                .putExtra(ReminderScheduler.ID,item.id).putExtra(ReminderScheduler.DUE,item.dueAt)
+                .putExtra(ReminderScheduler.DELAY,delay));
+        render();
+    }
+    private void delete(ReminderStore.Item item){
+        new android.app.AlertDialog.Builder(this).setTitle("Erinnerung löschen?")
+            .setMessage(item.title).setPositiveButton("Löschen",(d,w)->{
+                ReminderStore.Item current=ReminderStore.get(this,item.id);
+                if(current==null||current.dueAt!=item.dueAt){render();return;}
+                ReminderScheduler.cancel(this,item.id);
+                ReminderNotice.clear(this,item.id);
+                ReminderWatchBridge.stop(this,item);
+                ReminderToneService.stop(this,item);
+                PhoneVibration.stopReminder(this,item.id,item.dueAt);
+                ReminderStore.delete(this,item.id);render();
+            }).setNegativeButton("Abbrechen",null).show();
+    }
+    private void chooseRepeat(){
+        new android.app.AlertDialog.Builder(this).setTitle("Wiederholung")
+            .setItems(new String[]{"Einmalig","Täglich","Wöchentlich","Wochentage auswählen","Alle … Tage"},
+                (d,i)->{
+                    if(i<3){repeatValue=i;refreshRepeat();}
+                    else if(i==3){
+                        boolean[] checked=new boolean[7];
+                        for(int j=0;j<7;j++)checked[j]=repeatValue>=129&&repeatValue<=255&&
+                                ((repeatValue-128)&(1<<j))!=0;
+                        new android.app.AlertDialog.Builder(this).setTitle("Wochentage")
+                            .setMultiChoiceItems(new String[]{"Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"},
+                                checked,(dialog,which,on)->checked[which]=on)
+                            .setPositiveButton("Übernehmen",(dialog,which)->{
+                                int mask=0;for(int j=0;j<7;j++)if(checked[j])mask|=1<<j;
+                                if(mask==0){toast("Mindestens einen Wochentag auswählen.");return;}
+                                repeatValue=ReminderRepeat.weekdays(mask);refreshRepeat();
+                            }).setNegativeButton("Abbrechen",null).show();
+                    }else{
+                        String[] intervals=new String[29];
+                        for(int j=0;j<29;j++)intervals[j]="Alle "+(j+2)+" Tage";
+                        new android.app.AlertDialog.Builder(this).setTitle("Intervall")
+                            .setItems(intervals,(dialog,which)->{
+                                repeatValue=ReminderRepeat.interval(which+2);refreshRepeat();
+                            }).setNegativeButton("Abbrechen",null).show();
+                    }
+                }).show();
+    }
+    private void refreshRepeat(){repeatButton.setText(ReminderRepeat.label(repeatValue));}
     private void editor(ReminderStore.Item existing){
         editingId=existing==null?-1:existing.id;
         Calendar when=Calendar.getInstance();
@@ -240,19 +330,17 @@ public final class ReminderActivity extends Activity {
                     "Mit zuvor gespeichertem Testwecker verknüpft: "+linked.name,
                     14,UiKit.MUTED));
         form.addView(UiKit.label(this,"Wiederholung",15,UiKit.TEXT));
-        recurrence=new Spinner(this);
-        recurrence.setAdapter(new ArrayAdapter<String>(this,
-            android.R.layout.simple_spinner_dropdown_item,
-            new String[]{"Einmalig","Täglich","Wöchentlich"}));
-        recurrence.setSelection(existing==null?0:existing.repeat);
-        form.addView(recurrence);
-        form.addView(UiKit.label(this,"Später erinnern um",15,UiKit.TEXT));
+        repeatValue=existing==null?0:existing.repeat;
+        repeatButton=UiKit.button(this,ReminderRepeat.label(repeatValue),false);
+        repeatButton.setOnClickListener(v->chooseRepeat());
+        form.addView(repeatButton);
+        form.addView(UiKit.label(this,"Standard für später erinnern",15,UiKit.TEXT));
         postpone=new Spinner(this);
         postpone.setAdapter(new ArrayAdapter<String>(this,
             android.R.layout.simple_spinner_dropdown_item,
-            new String[]{"5 Minuten","10 Minuten","30 Minuten"}));
+            new String[]{"5 Minuten","10 Minuten","30 Minuten","60 Minuten"}));
         postpone.setSelection(existing==null?1:existing.postponeMinutes==5?0:
-                existing.postponeMinutes==30?2:1);
+                existing.postponeMinutes==30?2:existing.postponeMinutes==60?3:1);
         form.addView(postpone);
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
             .setTitle(existing==null?"Neue Erinnerung":"Erinnerung bearbeiten")
@@ -306,7 +394,13 @@ public final class ReminderActivity extends Activity {
                 toast("Genaue Alarme fehlen – im Einrichtungsassistenten erlauben.");
                 return false;
             }
-            int minutes=new int[]{5,10,30}[postpone.getSelectedItemPosition()];
+            if(repeatValue>=129&&repeatValue<=255){
+                Calendar selected=Calendar.getInstance();selected.setTimeInMillis(chosenAt);
+                if(((repeatValue-128)&(1<<((selected.get(Calendar.DAY_OF_WEEK)+5)%7)))==0){
+                    toast("Der erste Termin muss auf einem ausgewählten Wochentag liegen.");return false;
+                }
+            }
+            int minutes=new int[]{5,10,30,60}[postpone.getSelectedItemPosition()];
             ReminderStore.Item previous=editingId>0?ReminderStore.get(this,editingId):null;
             int id;
             if(editingId>0){
@@ -317,14 +411,14 @@ public final class ReminderActivity extends Activity {
                 ReminderStore.update(this,id,title.getText().toString(),chosenAt,
                         previous.cascade,previous.watchIntensity,
                         previous.watchPulses,previous.watchIntervalSeconds,
-                        recurrence.getSelectedItemPosition(),minutes,previous.phoneSound,
+                        repeatValue,minutes,previous.phoneSound,
                         previous.tone);
             }else{
                 AlarmProfile profile=ReminderAlarmConfig.profile(this);
                 id=ReminderStore.create(this,title.getText().toString(),chosenAt,
                         profile.cascadeEnabled,profile.watchIntensity,
                         Math.max(1,profile.watchPulses),profile.watchIntervalSeconds,
-                        recurrence.getSelectedItemPosition(),minutes,true,profile.tone);
+                        repeatValue,minutes,true,profile.tone);
             }
             try{
                 if(previous!=null){

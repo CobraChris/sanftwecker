@@ -34,6 +34,7 @@ public final class ReminderOptionsActivity extends Activity {
         TextView heading=UiKit.heading(this,"Erinnerung: "+item.title);
         root.addView(heading);
         root.addView(UiKit.label(this,"Wann wieder erinnern?",16,UiKit.MUTED));
+        add(root,"In 5 Minuten nochmal erinnern",5);
         add(root,"In 10 Minuten nochmal erinnern",10);
         add(root,"In 30 Minuten nochmal erinnern",30);
         add(root,"In 60 Minuten nochmal erinnern",60);

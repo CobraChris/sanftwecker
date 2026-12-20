@@ -9,6 +9,39 @@ import java.nio.charset.StandardCharsets;
 
 /** Records actual acknowledgements from the native watch companion. */
 public final class WearPhoneListener extends WearableListenerService {
+    static final String QUEUED="/sanftwecker/reminder/v1/queued-action/";
+    @Override public void onDataChanged(com.google.android.gms.wearable.DataEventBuffer events){
+        for(com.google.android.gms.wearable.DataEvent event:events)
+            if(event.getType()==com.google.android.gms.wearable.DataEvent.TYPE_CHANGED)
+                processQueued(this,event.getDataItem());
+    }
+    static void processQueued(android.content.Context c,com.google.android.gms.wearable.DataItem item){
+        String path=item.getUri().getPath();
+        if(path==null||!path.startsWith(QUEUED))return;
+        String value=path.substring(QUEUED.length()).replace('/',':');
+        if(!value.matches("[1-9][0-9]{0,3}:[1-9][0-9]{11,12}:(done|later|stop|later5|later10|later30|later60|tomorrow)"))return;
+        String[] parts=value.split(":");
+        Intent request=new Intent(c,ReminderReceiver.class)
+                .setAction("done".equals(parts[2])?ReminderScheduler.DONE:
+                    "stop".equals(parts[2])?ReminderScheduler.STOP:
+                    "later".equals(parts[2])?ReminderScheduler.LATER:ReminderScheduler.CHOICE)
+                .putExtra(ReminderScheduler.ID,Integer.parseInt(parts[0]))
+                .putExtra(ReminderScheduler.DUE,Long.parseLong(parts[1]))
+                .putExtra("reminder_queue_uri",item.getUri().toString());
+        if(ReminderScheduler.CHOICE.equals(request.getAction()))
+            request.putExtra(ReminderScheduler.DELAY,"tomorrow".equals(parts[2])?-1:
+                    Integer.parseInt(parts[2].substring(5)));
+        c.sendBroadcast(request);
+    }
+    static void retryQueued(android.content.Context c){
+        try{
+            com.google.android.gms.wearable.Wearable.getDataClient(c).getDataItems()
+                .addOnSuccessListener(items->{
+                    try{for(com.google.android.gms.wearable.DataItem item:items)processQueued(c,item);}
+                    finally{items.release();}
+                });
+        }catch(RuntimeException ignored){}
+    }
     @Override public void onMessageReceived(MessageEvent event){
         if("/sanftwecker/update/v1/version-response".equals(event.getPath())){
             String reply=new String(event.getData(),StandardCharsets.UTF_8);
@@ -56,7 +89,7 @@ public final class WearPhoneListener extends WearableListenerService {
         }
         if(ReminderWatchBridge.ACTION.equals(event.getPath())){
             String value=new String(event.getData(),StandardCharsets.UTF_8);
-            if(!value.matches("[1-9][0-9]{0,3}:[1-9][0-9]{11,12}:(done|later|stop|later10|later30|later60|tomorrow)"))
+            if(!value.matches("[1-9][0-9]{0,3}:[1-9][0-9]{11,12}:(done|later|stop|later5|later10|later30|later60|tomorrow)"))
                 return;
             String[] parts=value.split(":");
             int id=Integer.parseInt(parts[0]);
@@ -152,3 +185,4 @@ public final class WearPhoneListener extends WearableListenerService {
                 .putString("last_status",value).apply();
     }
 }
+

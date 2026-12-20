@@ -172,7 +172,7 @@ public final class RingingService extends Service {
         if(reminderRequested){
             reminder=ReminderStore.get(this,requestedId);
             if(reminder==null||reminder.done||reminder.dueAt!=requestedDue
-                    ||requestedDue<=0){
+                    ||requestedDue<=0||ReminderStore.stopped(this,requestedId,requestedDue)){
                 if(!active)stopSelf();
                 return START_NOT_STICKY;
             }
@@ -508,3 +508,4 @@ public final class RingingService extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
 }
+

@@ -64,13 +64,13 @@ test('reminders restore after reboot and app update, remain private',()=>{
 
 test('recurring reminder completes a single occurrence and schedules next',()=>{
  const model=phone('ReminderStore'),receiver=phone('ReminderReceiver');
- assert.match(model,/Calendar\.DAY_OF_YEAR/);
- assert.match(model,/Calendar\.WEEK_OF_YEAR/);
+ assert.match(phone("ReminderRepeat"),/Calendar\.DAY_OF_YEAR/);
+ assert.match(phone("ReminderRepeat"),/Calendar\.WEEK_OF_YEAR/);
  assert.match(model,/item\.repeat==0/);
- assert.match(model,/cal\.add\(field,1\)/);
+ assert.match(model,/ReminderRepeat\.next\(item\.anchorAt/);
  assert.match(receiver,/ReminderStore\.Item next=ReminderStore\.get\(c,id\)/);
  assert.match(receiver,/ReminderScheduler\.schedule\(c,id\)/);
- assert.match(receiver,/item\.postponeMinutes\*60_000L/);
+ assert.match(receiver,/ReminderScheduler\.DELAY,item\.postponeMinutes/);
 });
 test('editor never silently accepts unrecognized voice time or unscheduled save',()=>{
  const ui=phone('ReminderActivity'),model=phone('ReminderStore');
@@ -81,7 +81,7 @@ test('editor never silently accepts unrecognized voice time or unscheduled save'
  assert.match(ui,/ReminderStore\.abandon\(this,id\)/);
  assert.match(model,/public static synchronized void abandon/);
  assert.match(ui,/Wöchentlich/);
- assert.match(ui,/new int\[\]\{5,10,30\}/);
+ assert.match(ui,/new int\[\]\{5,10,30,60\}/);
  assert.match(ui,/previous\.phoneSound/);
 });
 test('strong reminder chooses system tone or silent vibration without other alarm channels',()=>{
@@ -143,15 +143,16 @@ test('deferred repeated reminders retain their original local-time cadence',()=>
  const model=phone('ReminderStore');
  assert.match(model,/public final long dueAt,anchorAt/);
  assert.match(model,/putLong\(id\+"_anchor",dueAt\)/);
- assert.match(model,/cal\.setTimeInMillis\(item\.anchorAt\)/);
- assert.match(model,/putLong\(id\+"_anchor",cal\.getTimeInMillis\(\)\)/);
+ assert.match(model,/ReminderRepeat\.next\(item\.anchorAt/);
+ assert.match(model,/putLong\(id\+"_anchor",next\)/);
 });
 test('reminder tone stops when user stops or defers and when a wake alarm starts later',()=>{
  const receiver=phone('ReminderReceiver');
  const tone=phone('ReminderToneService');
  assert.match(receiver,/ReminderScheduler\.STOP\.equals\(action\)[\s\S]*ReminderToneService\.stop\(c,item\)/);
- assert.match(receiver,/ReminderScheduler\.LATER\.equals\(action\)[\s\S]*ReminderToneService\.stop\(c,item\)/);
+ assert.match(receiver,/ReminderScheduler\.CHOICE\.equals\(action\)[\s\S]*ReminderToneService\.stop\(c,item\)/);
  assert.match(tone,/RingingService.REMINDER_STOP/);
  assert.match(phone('RingingService'),/if\(active&&!reminderActive&&!toneOnlyPreview\)/);
  assert.match(phone('RingingService'),/if\(active&&reminderActive&&reminderId==id&&reminderDue==due\)/);
 });
+

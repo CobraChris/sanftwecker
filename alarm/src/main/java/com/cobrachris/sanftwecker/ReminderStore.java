@@ -28,7 +28,7 @@ public final class ReminderStore {
             this.tone=tone;
         }
     }
-    private static SharedPreferences prefs(Context c){
+    static SharedPreferences prefs(Context c){
         return c.getSharedPreferences(PREF,Context.MODE_PRIVATE);
     }
     public static synchronized List<Item> all(Context c){
@@ -62,8 +62,8 @@ public final class ReminderStore {
         if(title==null||title.trim().isEmpty()||title.length()>200||
                 dueAt<=System.currentTimeMillis()||intensity<0||intensity>2||
                 pulses<1||pulses>30||interval<1||interval>60||
-                repeat<0||repeat>2||!ToneCatalog.valid(tone)||
-                !(postponeMinutes==5||postponeMinutes==10||postponeMinutes==30))
+                !ReminderRepeat.valid(repeat)||!ToneCatalog.valid(tone)||
+                !(postponeMinutes==5||postponeMinutes==10||postponeMinutes==30||postponeMinutes==60))
             throw new IllegalArgumentException("Erinnerung oder Termin ungültig");
         SharedPreferences p=prefs(c);
         int id=p.getInt("last_id",0)+1;
@@ -87,8 +87,8 @@ public final class ReminderStore {
         if(title==null||title.trim().isEmpty()||title.length()>200||
                 dueAt<=System.currentTimeMillis()||intensity<0||intensity>2||
                 pulses<1||pulses>30||interval<1||interval>60||
-                repeat<0||repeat>2||!ToneCatalog.valid(tone)||
-                !(postponeMinutes==5||postponeMinutes==10||postponeMinutes==30))
+                !ReminderRepeat.valid(repeat)||!ToneCatalog.valid(tone)||
+                !(postponeMinutes==5||postponeMinutes==10||postponeMinutes==30||postponeMinutes==60))
             throw new IllegalArgumentException("Erinnerung oder Termin ungültig");
         SharedPreferences.Editor edit=prefs(c).edit();
         if(!edit.putString(id+"_title",title.trim())
@@ -122,20 +122,43 @@ public final class ReminderStore {
     /** A recurring reminder schedules the next local wall-clock occurrence.
      * One-time reminders are completed; the current occurrence is always closed.
      */
-    public static synchronized void complete(Context c,int id){
+    public static synchronized boolean complete(Context c,int id){
         Item item=get(c,id);
-        if(item==null||item.done)return;
+        if(item==null||item.done)return false;
         if(item.repeat==0){
-            prefs(c).edit().putBoolean(id+"_done",true).commit();
-            return;
+            return prefs(c).edit().putBoolean(id+"_done",true).putLong(id+"_last_completed",System.currentTimeMillis()).commit();
         }
-        Calendar cal=Calendar.getInstance();
-        cal.setTimeInMillis(item.anchorAt);
-        int field=item.repeat==1?Calendar.DAY_OF_YEAR:Calendar.WEEK_OF_YEAR;
-        do{cal.add(field,1);}while(cal.getTimeInMillis()<=System.currentTimeMillis());
-        prefs(c).edit().putLong(id+"_due",cal.getTimeInMillis())
-                .putLong(id+"_anchor",cal.getTimeInMillis())
+        long next=ReminderRepeat.next(item.anchorAt,System.currentTimeMillis(),item.repeat);
+        return prefs(c).edit().putString("history_"+id+"_"+item.dueAt,item.title)
+                .putLong(id+"_last_completed",System.currentTimeMillis())
+                .putLong(id+"_due",next).putLong(id+"_anchor",next)
                 .putBoolean(id+"_done",false).commit();
+    }
+    public static final class Completion {
+        public final String key,title;
+        public final long dueAt;
+        Completion(String key,String title,long due){this.key=key;this.title=title;this.dueAt=due;}
+    }
+    public static List<Completion> history(Context c){
+        List<Completion> result=new ArrayList<>();
+        for(java.util.Map.Entry<String,?> entry:prefs(c).getAll().entrySet()){
+            if(!entry.getKey().startsWith("history_")||!(entry.getValue() instanceof String))continue;
+            String[] parts=entry.getKey().split("_");
+            if(parts.length!=3)continue;
+            try{result.add(new Completion(entry.getKey(),(String)entry.getValue(),Long.parseLong(parts[2])));}
+            catch(NumberFormatException ignored){}
+        }
+        Collections.sort(result,(a,b)->Long.compare(b.dueAt,a.dueAt));
+        return result;
+    }
+    public static void removeHistory(Context c,Completion item){
+        prefs(c).edit().remove(item.key).commit();
+    }
+    public static boolean stopped(Context c,int id,long due){
+        return prefs(c).getLong(id+"_stopped_due",0L)==due;
+    }
+    public static void markStopped(Context c,int id,long due){
+        prefs(c).edit().putLong(id+"_stopped_due",due).commit();
     }
     /** Deleted reminders must not remain in the future schedule. */
     public static synchronized void delete(Context c,int id){abandon(c,id);}
@@ -147,10 +170,10 @@ public final class ReminderStore {
           .remove(id+"_intensity").remove(id+"_pulses").remove(id+"_interval")
           .remove(id+"_done").remove(id+"_repeat").remove(id+"_postpone")
           .remove(id+"_sound").remove(id+"_tone").remove(id+"_anchor")
-          .remove(id+"_unified_cascade").commit();
+          .remove(id+"_stopped_due").remove(id+"_last_completed").remove(id+"_unified_cascade").commit();
     }
-    public static synchronized void postpone(Context c,int id,long nextDue){
-        if(get(c,id)==null||nextDue<=System.currentTimeMillis())return;
-        prefs(c).edit().putLong(id+"_due",nextDue).putBoolean(id+"_done",false).commit();
+    public static synchronized boolean postpone(Context c,int id,long nextDue){
+        if(get(c,id)==null||nextDue<=System.currentTimeMillis())return false;
+        return prefs(c).edit().putLong(id+"_due",nextDue).putBoolean(id+"_done",false).commit();
     }
 }

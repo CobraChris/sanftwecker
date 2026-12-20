@@ -204,11 +204,13 @@ test('five clock navigation tabs remain pinned while each content page scrolls',
         ['TimerActivity.java','root','UiKit.scroll(this,root)','TIMERS'],
         ['StopwatchActivity.java','root','UiKit.scroll(this,root)','STOPWATCH'],
         ['WorldClockActivity.java','base','UiKit.scroll(this,base)','WORLD_CLOCK'],
-        ['ReminderActivity.java','root','UiKit.scroll(this,root)','REMINDERS']
+        ['ReminderActivity.java','root','page','REMINDERS']
     ];
     for(const [filename,column,view,selected] of pages){
         const src=read('alarm/src/main/java/com/cobrachris/sanftwecker/'+filename);
         assert.ok(src.includes('ClockTabs.add(this,'+column+',ClockTabs.'+selected+')'),filename);
         assert.ok(src.includes('setContentView(ClockTabs.pin(this,'+column+','+view+'))'),filename);
+        if(filename==='ReminderActivity.java')assert.ok(src.includes('page.addView(UiKit.scroll(this,root))'), 'Reminder scroll remains nested under pinned navigation');
     }
 });
+
