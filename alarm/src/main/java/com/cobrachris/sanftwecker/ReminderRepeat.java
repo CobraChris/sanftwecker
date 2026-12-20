@@ -10,6 +10,19 @@ public final class ReminderRepeat {
     }
     public static int weekdays(int mask){return 128+(mask&127);}
     public static int interval(int days){return 256+days;}
+    /** First eligible occurrence, including the selected anchor if still in the future. */
+    public static long first(long anchor,long now,int repeat){
+        if(!valid(repeat))throw new IllegalArgumentException("Ungültige Wiederholung");
+        if(repeat==0){
+            if(anchor<=now)throw new IllegalArgumentException("Einmaliger Termin liegt in der Vergangenheit");
+            return anchor;
+        }
+        Calendar selected=Calendar.getInstance();
+        selected.setTimeInMillis(anchor);
+        boolean allowed=repeat<129||repeat>255||
+            ((repeat-128)&(1<<((selected.get(Calendar.DAY_OF_WEEK)+5)%7)))!=0;
+        return anchor>now&&allowed?anchor:next(anchor,now,repeat);
+    }
     public static long next(long anchor,long now,int repeat){
         if(!valid(repeat)||repeat==0)throw new IllegalArgumentException("Invalid repeat");
         Calendar cal=Calendar.getInstance();

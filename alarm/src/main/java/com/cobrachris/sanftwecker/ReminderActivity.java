@@ -280,13 +280,14 @@ public final class ReminderActivity extends Activity {
                     }
                 }).show();
     }
-    private void refreshRepeat(){repeatButton.setText(ReminderRepeat.label(repeatValue));}
+    private void refreshRepeat(){repeatButton.setText(ReminderRepeat.label(repeatValue));refreshWhen();}
     private void editor(ReminderStore.Item existing){
         editingId=existing==null?-1:existing.id;
         Calendar when=Calendar.getInstance();
         when.add(Calendar.HOUR_OF_DAY,1);
         chosenAt=existing==null?when.getTimeInMillis():existing.dueAt;
         timeConfirmed=existing!=null && existing.dueAt>System.currentTimeMillis();
+        repeatValue=existing==null?0:existing.repeat;
         LinearLayout form=UiKit.mainColumn(this);
         title=new EditText(this);
         title.setSingleLine(false);title.setMaxLines(3);
@@ -330,7 +331,6 @@ public final class ReminderActivity extends Activity {
                     "Mit zuvor gespeichertem Testwecker verknüpft: "+linked.name,
                     14,UiKit.MUTED));
         form.addView(UiKit.label(this,"Wiederholung",15,UiKit.TEXT));
-        repeatValue=existing==null?0:existing.repeat;
         repeatButton=UiKit.button(this,ReminderRepeat.label(repeatValue),false);
         repeatButton.setOnClickListener(v->chooseRepeat());
         form.addView(repeatButton);
@@ -364,9 +364,14 @@ public final class ReminderActivity extends Activity {
             },c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show();
         },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
     }
-    private void refreshWhen(){if(whenLabel!=null)
-        whenLabel.setText((timeConfirmed?"Fällig: ":"Bitte Termin bestätigen: ")+
-                format.format(new Date(chosenAt)));}
+    private void refreshWhen(){
+        if(whenLabel==null)return;
+        long preview=chosenAt;
+        if(timeConfirmed&&repeatValue!=0)
+            preview=ReminderRepeat.first(chosenAt,System.currentTimeMillis(),repeatValue);
+        whenLabel.setText((!timeConfirmed?"Bitte Termin bestätigen: ":
+                preview!=chosenAt?"Nächster Termin: ":"Fällig: ")+format.format(new Date(preview)));
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=VOICE||result!=RESULT_OK||data==null||title==null)return;
@@ -394,12 +399,7 @@ public final class ReminderActivity extends Activity {
                 toast("Genaue Alarme fehlen – im Einrichtungsassistenten erlauben.");
                 return false;
             }
-            if(repeatValue>=129&&repeatValue<=255){
-                Calendar selected=Calendar.getInstance();selected.setTimeInMillis(chosenAt);
-                if(((repeatValue-128)&(1<<((selected.get(Calendar.DAY_OF_WEEK)+5)%7)))==0){
-                    toast("Der erste Termin muss auf einem ausgewählten Wochentag liegen.");return false;
-                }
-            }
+            long firstDue=ReminderRepeat.first(chosenAt,System.currentTimeMillis(),repeatValue);
             int minutes=new int[]{5,10,30,60}[postpone.getSelectedItemPosition()];
             ReminderStore.Item previous=editingId>0?ReminderStore.get(this,editingId):null;
             int id;
@@ -408,14 +408,14 @@ public final class ReminderActivity extends Activity {
                 id=previous.id;
                 // Preserve legacy stored values without letting them change
                 // the output: all ringing and Watch settings come from Testwecker.
-                ReminderStore.update(this,id,title.getText().toString(),chosenAt,
+                ReminderStore.update(this,id,title.getText().toString(),firstDue,
                         previous.cascade,previous.watchIntensity,
                         previous.watchPulses,previous.watchIntervalSeconds,
                         repeatValue,minutes,previous.phoneSound,
                         previous.tone);
             }else{
                 AlarmProfile profile=ReminderAlarmConfig.profile(this);
-                id=ReminderStore.create(this,title.getText().toString(),chosenAt,
+                id=ReminderStore.create(this,title.getText().toString(),firstDue,
                         profile.cascadeEnabled,profile.watchIntensity,
                         Math.max(1,profile.watchPulses),profile.watchIntervalSeconds,
                         repeatValue,minutes,true,profile.tone);

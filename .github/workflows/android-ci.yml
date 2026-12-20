@@ -62,6 +62,8 @@ jobs:
         run: |
           node --check scripts/sanftwecker-v49-release-request.mjs
           node --test tests/sanftwecker-v49-release-request.test.mjs
+      - name: Verify v68 owner-gated release policy (unsigned only)
+        run: node --test tests/sanftwecker-v68-release-request.test.mjs
       - name: Verify v67 reminder and release contracts
         run: |
           node --test tests/v67-reminder-contract.test.mjs

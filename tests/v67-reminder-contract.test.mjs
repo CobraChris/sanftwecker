@@ -24,3 +24,11 @@ test('watch actions are queued durably and phone notifications avoid mirrored du
  assert.match(phone('ReminderNotice'),/setLocalOnly\(true\)/);
  assert.match(watch('WatchReminderService'),/setLocalOnly\(true\)/);
 });
+
+test('editor previews and saves the first eligible future occurrence rather than rejecting a past recurring anchor',()=>{
+ const ui=phone('ReminderActivity');
+ assert.match(ui,/preview=ReminderRepeat.first\(chosenAt,System.currentTimeMillis\(\),repeatValue\)/);
+ assert.match(ui,/firstDue=ReminderRepeat.first\(chosenAt,System.currentTimeMillis\(\),repeatValue\)/);
+ assert.match(ui,/ReminderStore.create\(this,title.getText\(\).toString\(\),firstDue,/);
+ assert.match(ui,/ReminderStore.update\(this,id,title.getText\(\).toString\(\),firstDue,/);
+});
