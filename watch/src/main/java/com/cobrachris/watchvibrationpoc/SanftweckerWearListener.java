@@ -59,7 +59,7 @@ public final class SanftweckerWearListener extends WearableListenerService {
                     .putExtra("autostop",a.length>=9?Integer.parseInt(a[8]):0);
             if("/sanftwecker/reminder/v1/start".equals(path)){
                 if(getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
-                        .getLong("id_"+id,0L)==due)return;
+                        .getBoolean("done_"+id+"_"+due,false))return;
                 command.setAction(WatchReminderService.START);
             }
             else if("/sanftwecker/reminder/v1/escalate".equals(path))

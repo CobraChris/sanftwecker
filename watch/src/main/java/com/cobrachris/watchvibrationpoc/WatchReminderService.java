@@ -175,7 +175,7 @@ public final class WatchReminderService extends Service {
             Wearable.getDataClient(this).putDataItem(request)
                 .addOnSuccessListener(saved->{
                     getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
-                        .edit().putLong("id_"+requestId,requestDue).apply();
+                        .edit().putBoolean("done_"+requestId+"_"+requestDue,true).apply();
                     android.widget.Toast.makeText(this,"Aktion gespeichert – wird synchronisiert",
                         android.widget.Toast.LENGTH_SHORT).show();
                     Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes->{
@@ -254,7 +254,7 @@ public final class WatchReminderService extends Service {
         }
         if(STOP.equals(action)){
             getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
-                .edit().putLong("id_"+requestedId,when).apply();
+                .edit().putBoolean("done_"+requestedId+"_"+when,true).apply();
             if(requestedId==id&&when==due)stopLocal();
             return START_NOT_STICKY;
         }
@@ -271,6 +271,8 @@ public final class WatchReminderService extends Service {
         }
         if(!START.equals(action)||requestedId<1||requestedId>9999||
                 when<=0||when<System.currentTimeMillis()-180_000L)return START_NOT_STICKY;
+        if(getSharedPreferences("reminder_closed_occurrences",MODE_PRIVATE)
+                .getBoolean("done_"+requestedId+"_"+when,false)) return START_NOT_STICKY;
         // Legacy and extended packets describe the same reminder: do not restart
         // vibration or alter phase when a duplicate packet arrives.
         if(id==requestedId&&due==when){

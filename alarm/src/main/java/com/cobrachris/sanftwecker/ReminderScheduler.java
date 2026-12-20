@@ -69,7 +69,9 @@ public final class ReminderScheduler {
         for(ReminderStore.Item item:ReminderStore.all(c)){
             if(item.done)continue;
             if(ReminderStore.stopped(c,item.id,item.dueAt)){ReminderNotice.show(c,item,false);continue;}
-            if(item.dueAt>System.currentTimeMillis()){
+            AlarmProfile profile=ReminderAlarmConfig.profile(c);
+            long age=System.currentTimeMillis()-item.dueAt;
+            if(age<WakeCascade.duration(false,false,profile.cascadeEnabled,profile.autoStopMinutes)){
                 try{schedule(c,item.id);}catch(RuntimeException error){
                     AlarmRepository.diagnostic(c,"WARNUNG: Erinnerung "+item.id+" nicht wiederhergestellt");
                 }
