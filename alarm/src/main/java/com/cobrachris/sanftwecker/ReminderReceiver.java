@@ -14,12 +14,26 @@ public final class ReminderReceiver extends BroadcastReceiver {
         long due=intent.getLongExtra(ReminderScheduler.DUE,0L);
         ReminderStore.Item item=ReminderStore.get(c,id);
         String queue=intent.getStringExtra("reminder_queue_uri");
+        if(ReminderScheduler.SERIES.equals(action)){
+            if(item==null||item.done||!ReminderStore.advanceSeries(c,id,due,System.currentTimeMillis()))return;
+            ReminderScheduler.cancelCurrent(c,id);
+            ReminderNotice.clear(c,id);
+            ReminderWatchBridge.stop(c,item);
+            ReminderToneService.stop(c,item);
+            PhoneVibration.stopReminder(c,item.id,item.dueAt);
+            item=ReminderStore.get(c,id);
+            // The common FIRE path arms the following alarm before starting either device.
+            action=ReminderScheduler.FIRE;
+        }
         if(item==null||item.done||due!=item.dueAt){clearQueue(c,queue);return;}
         if((ReminderScheduler.FIRE.equals(action)||ReminderScheduler.ESCALATE.equals(action))
                 &&ReminderStore.stopped(c,id,due))return;
         if((ReminderScheduler.CHOICE.equals(action)||ReminderScheduler.LATER.equals(action))
                 &&!AlarmScheduler.canSchedule(c))return;
         if(ReminderScheduler.FIRE.equals(action)){
+            if(due>System.currentTimeMillis())return;
+            try{ReminderScheduler.scheduleSeries(c,id);}
+            catch(RuntimeException e){Log.e("Sanftwecker","Following repeat could not be scheduled",e);}
             AlarmProfile profile=ReminderAlarmConfig.profile(c);
             if(System.currentTimeMillis()-due>=WakeCascade.duration(false,false,
                     profile.cascadeEnabled,profile.autoStopMinutes)){
@@ -56,7 +70,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             ReminderWatchBridge.stop(c,item);
             ReminderToneService.stop(c,item);
             PhoneVibration.stopReminder(c,item.id,item.dueAt);
-            // Completing a recurring occurrence arms the next independent one.
+            // Completing only closes the current occurrence; the regular cadence is retained.
             ReminderStore.Item next=ReminderStore.get(c,id);
             if(next!=null&&!next.done){
                 try{ReminderScheduler.schedule(c,id);}
@@ -87,7 +101,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
             try{ReminderScheduler.schedule(c,id);}
             catch(RuntimeException error){
                 ReminderStore.restore(c,item);
-                try{if(item.dueAt>System.currentTimeMillis())ReminderScheduler.schedule(c,id);}
+                try{ReminderScheduler.scheduleSeries(c,id);
+                    if(item.dueAt>System.currentTimeMillis())ReminderScheduler.schedule(c,id);}
                 catch(RuntimeException ignored){}
                 Log.e("Sanftwecker","Snoozed reminder could not be scheduled",error);
                 ReminderNotice.show(c,item,false);
@@ -102,7 +117,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
         }else if(ReminderScheduler.STOP.equals(action)){
             // Stopping output is not completing the reminder.
             ReminderStore.markStopped(c,id,due);
-            ReminderScheduler.cancel(c,id);
+            ReminderScheduler.cancelCurrent(c,id);
+            try{ReminderScheduler.scheduleSeries(c,id);}
+            catch(RuntimeException e){Log.e("Sanftwecker","Following repeat could not be scheduled",e);}
             ReminderNotice.show(c,item,false);
             ReminderWatchBridge.stop(c,item);
             ReminderToneService.stop(c,item);
