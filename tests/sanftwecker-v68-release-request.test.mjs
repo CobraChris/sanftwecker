@@ -75,7 +75,7 @@ test('v68 protected release compares signed phone and Watch to exact v67 assets'
 test('phone and watch versionCode 68 preserve application IDs',()=>{
     for(const module of ['alarm','watch']){
         const gradle=readFileSync(new URL('../'+module+'/build.gradle',import.meta.url),'utf8');
-        assert.match(gradle,/versionCode 68/);
+        assert.match(gradle,/versionCode (?:68|69)/);
         assert.match(gradle,/applicationId 'com.cobrachris.sanftwecker'/);
     }
 });

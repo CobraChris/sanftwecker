@@ -15,12 +15,13 @@ public final class ReminderStore {
         public final int id;
         public final String title;
         public final long dueAt,anchorAt;
+        public final long nextSeriesAt,stoppedDue;
         public final boolean cascade,done;
         public final int watchIntensity,watchPulses,watchIntervalSeconds,repeat,postponeMinutes,tone;
         public final boolean phoneSound;
-        Item(int id,String title,long dueAt,long anchorAt,boolean cascade,boolean done,
+        Item(int id,String title,long dueAt,long anchorAt,long nextSeriesAt,long stoppedDue,boolean cascade,boolean done,
                 int intensity,int pulses,int interval,int repeat,int postponeMinutes,boolean phoneSound,int tone){
-            this.id=id;this.title=title;this.dueAt=dueAt;this.anchorAt=anchorAt;
+            this.id=id;this.title=title;this.dueAt=dueAt;this.anchorAt=anchorAt;this.nextSeriesAt=nextSeriesAt;this.stoppedDue=stoppedDue;
             this.cascade=cascade;
             this.done=done;this.watchIntensity=intensity;
             this.watchPulses=pulses;this.watchIntervalSeconds=interval;
@@ -46,6 +47,7 @@ public final class ReminderStore {
         if(id<1||!p.contains(id+"_due"))return null;
         return new Item(id,p.getString(id+"_title","Erinnerung"),
             p.getLong(id+"_due",0),p.getLong(id+"_anchor",p.getLong(id+"_due",0)),
+            p.getLong(id+"_next_series",0),p.getLong(id+"_stopped_due",0),
             p.getBoolean(id+"_cascade",true),
             p.getBoolean(id+"_done",false),p.getInt(id+"_intensity",1),
             p.getInt(id+"_pulses",6),p.getInt(id+"_interval",5),
@@ -69,7 +71,9 @@ public final class ReminderStore {
         int id=p.getInt("last_id",0)+1;
         if(id>9999)throw new IllegalStateException("Erinnerungslimit erreicht");
         if(!p.edit().putInt("last_id",id).putString(id+"_title",title.trim())
-                .putLong(id+"_due",dueAt).putLong(id+"_anchor",dueAt).putBoolean(id+"_cascade",cascade)
+                .putLong(id+"_due",dueAt).putLong(id+"_anchor",dueAt)
+                .putLong(id+"_next_series",ReminderSeries.next(dueAt,dueAt,repeat))
+                .remove(id+"_stopped_due").putBoolean(id+"_cascade",cascade)
                 .putInt(id+"_intensity",intensity).putInt(id+"_pulses",pulses)
                 .putInt(id+"_interval",interval).putBoolean(id+"_done",false)
                 .putInt(id+"_repeat",repeat).putInt(id+"_postpone",postponeMinutes)
@@ -93,6 +97,8 @@ public final class ReminderStore {
         SharedPreferences.Editor edit=prefs(c).edit();
         if(!edit.putString(id+"_title",title.trim())
                 .putLong(id+"_due",dueAt).putLong(id+"_anchor",dueAt)
+                .putLong(id+"_next_series",ReminderSeries.next(dueAt,dueAt,repeat))
+                .remove(id+"_stopped_due")
                 .putBoolean(id+"_cascade",cascade).putBoolean(id+"_done",false)
                 .putInt(id+"_intensity",intensity).putInt(id+"_pulses",pulses)
                 .putInt(id+"_interval",interval).putInt(id+"_repeat",repeat)
@@ -107,6 +113,8 @@ public final class ReminderStore {
         if(item==null||get(c,item.id)==null)return;
         if(!prefs(c).edit().putString(item.id+"_title",item.title)
                 .putLong(item.id+"_due",item.dueAt).putLong(item.id+"_anchor",item.anchorAt)
+                .putLong(item.id+"_next_series",item.nextSeriesAt)
+                .putLong(item.id+"_stopped_due",item.stoppedDue)
                 .putBoolean(item.id+"_cascade",item.cascade).putBoolean(item.id+"_done",item.done)
                 .putInt(item.id+"_intensity",item.watchIntensity)
                 .putInt(item.id+"_pulses",item.watchPulses)
@@ -128,11 +136,33 @@ public final class ReminderStore {
         if(item.repeat==0){
             return prefs(c).edit().putBoolean(id+"_done",true).putLong(id+"_last_completed",System.currentTimeMillis()).commit();
         }
-        long next=ReminderRepeat.next(item.anchorAt,System.currentTimeMillis(),item.repeat);
+        long next=ReminderSeries.afterCompletion(item.anchorAt,item.nextSeriesAt,System.currentTimeMillis(),item.repeat);
         return prefs(c).edit().putString("history_"+id+"_"+item.dueAt,item.title)
                 .putLong(id+"_last_completed",System.currentTimeMillis())
-                .putLong(id+"_due",next).putLong(id+"_anchor",next)
+                .putLong(id+"_due",next)
+                .putLong(id+"_next_series",ReminderSeries.next(item.anchorAt,next,item.repeat))
+                .remove(id+"_stopped_due")
                 .putBoolean(id+"_done",false).commit();
+    }
+    /** Migrate legacy items atomically; do not mark a missed occurrence as done. */
+    public static synchronized Item repairSeries(Context c,int id,long now,long grace){
+        Item item=get(c,id);
+        if(item==null||item.done||item.repeat==0)return item;
+        long next=item.nextSeriesAt==0
+                ?ReminderSeries.migrate(item.anchorAt,item.dueAt,now,item.repeat)
+                :ReminderSeries.recover(item.anchorAt,item.nextSeriesAt,now,grace,item.repeat);
+        if(next!=item.nextSeriesAt && !prefs(c).edit().putLong(id+"_next_series",next).commit())
+            throw new IllegalStateException("Serientermin nicht gespeichert");
+        return get(c,id);
+    }
+    /** A regular alarm replaces the previous open occurrence, never fabricates completion. */
+    public static synchronized boolean advanceSeries(Context c,int id,long scheduled,long now){
+        Item item=get(c,id);
+        if(item==null||item.done||item.repeat==0)return false;
+        ReminderSeries.Occurrence occurrence=ReminderSeries.advance(item.anchorAt,item.nextSeriesAt,scheduled,now,item.repeat);
+        if(occurrence==null)return false;
+        return prefs(c).edit().putLong(id+"_due",occurrence.openAt)
+                .putLong(id+"_next_series",occurrence.nextAt).remove(id+"_stopped_due").commit();
     }
     public static final class Completion {
         public final String key,title;
@@ -170,10 +200,18 @@ public final class ReminderStore {
           .remove(id+"_intensity").remove(id+"_pulses").remove(id+"_interval")
           .remove(id+"_done").remove(id+"_repeat").remove(id+"_postpone")
           .remove(id+"_sound").remove(id+"_tone").remove(id+"_anchor")
-          .remove(id+"_stopped_due").remove(id+"_last_completed").remove(id+"_unified_cascade").commit();
+          .remove(id+"_next_series").remove(id+"_stopped_due").remove(id+"_last_completed").remove(id+"_unified_cascade").commit();
     }
     public static synchronized boolean postpone(Context c,int id,long nextDue){
-        if(get(c,id)==null||nextDue<=System.currentTimeMillis())return false;
-        return prefs(c).edit().putLong(id+"_due",nextDue).putBoolean(id+"_done",false).commit();
+        Item item=get(c,id);
+        long now=System.currentTimeMillis();
+        if(item==null||item.done||nextDue<=now)return false;
+        long regular=item.nextSeriesAt;
+        if(item.repeat!=0&&regular<=now)regular=ReminderSeries.next(item.anchorAt,now,item.repeat);
+        long snooze=ReminderSeries.snooze(nextDue,regular,now);
+        // If a snooze coincides with the regular date, schedule exactly one alarm.
+        if(regular>0&&snooze==regular)regular=ReminderSeries.next(item.anchorAt,regular,item.repeat);
+        return prefs(c).edit().putLong(id+"_due",snooze).putLong(id+"_next_series",regular)
+                .putBoolean(id+"_done",false).commit();
     }
 }

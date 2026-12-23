@@ -75,6 +75,7 @@ public final class ReminderActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         ReminderStore.prefs(this).registerOnSharedPreferenceChangeListener(changes);
+        ReminderScheduler.restoreSeries(this);
         if(list!=null)render();
         renderWatchVersion();
         requestWatchVersion();
@@ -205,10 +206,14 @@ public final class ReminderActivity extends Activity {
         });
         header.addView(menu);
         card.addView(header);
-        card.addView(UiKit.label(this,format.format(new Date(item.dueAt))+
+        card.addView(UiKit.label(this,(!item.done&&item.repeat!=0&&item.dueAt<now?"Offen seit: ":"")+format.format(new Date(item.dueAt))+
                 (item.done?" · Erledigt":item.dueAt<now?" · Überfällig":"")+
                 (item.repeat==0?"":" · "+ReminderRepeat.label(item.repeat)),14,
                 !item.done&&item.dueAt<now?0xffe6b487:UiKit.MUTED));
+        if(!item.done&&item.repeat!=0&&item.nextSeriesAt>0){
+            long next=item.dueAt>now?Math.min(item.dueAt,item.nextSeriesAt):item.nextSeriesAt;
+            card.addView(UiKit.label(this,"Nächster Alarm: "+format.format(new Date(next)),14,UiKit.TEXT));
+        }
         if(!item.done){
             LinearLayout actions=UiKit.row(this);
             Button done=UiKit.button(this,"Erledigt",true);
@@ -285,8 +290,8 @@ public final class ReminderActivity extends Activity {
         editingId=existing==null?-1:existing.id;
         Calendar when=Calendar.getInstance();
         when.add(Calendar.HOUR_OF_DAY,1);
-        chosenAt=existing==null?when.getTimeInMillis():existing.dueAt;
-        timeConfirmed=existing!=null && existing.dueAt>System.currentTimeMillis();
+        chosenAt=existing==null?when.getTimeInMillis():existing.repeat!=0?existing.anchorAt:existing.dueAt;
+        timeConfirmed=existing!=null && (existing.repeat!=0 || existing.dueAt>System.currentTimeMillis());
         repeatValue=existing==null?0:existing.repeat;
         LinearLayout form=UiKit.mainColumn(this);
         title=new EditText(this);
@@ -432,8 +437,9 @@ public final class ReminderActivity extends Activity {
             }catch(RuntimeException failure){
                 if(previous!=null){
                     ReminderStore.restore(this,previous);
-                    if(!previous.done && previous.dueAt>System.currentTimeMillis()){
-                        try{ReminderScheduler.schedule(this,id);}
+                    if(!previous.done){
+                        try{ReminderScheduler.scheduleSeries(this,id);
+                            if(previous.dueAt>System.currentTimeMillis())ReminderScheduler.schedule(this,id);}
                         catch(RuntimeException restoreError){
                             AlarmRepository.diagnostic(this,
                                     "WARNUNG: Erinnerung nach fehlgeschlagener Bearbeitung nicht eingeplant");

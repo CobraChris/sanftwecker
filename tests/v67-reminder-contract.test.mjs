@@ -14,7 +14,7 @@ test('occurrence identity gates every mutation and persisted stop survives resto
 });
 test('recurring archive and all five snooze choices remain available',()=>{
  const store=phone('ReminderStore'),ui=phone('ReminderActivity'),receiver=phone('ReminderReceiver');
- assert.match(store,/history_/);assert.match(store,/ReminderRepeat.next\(item.anchorAt/);
+ assert.match(store,/history_/);assert.match(store,/ReminderSeries.afterCompletion\(item.anchorAt/);
  assert.match(ui,/archiveExpanded/);assert.match(ui,/new int\[\]\{5,10,30,60,-1\}/);
  assert.match(receiver,/delay\*60_000L/);
 });

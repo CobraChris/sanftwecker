@@ -67,7 +67,7 @@ test('recurring reminder completes a single occurrence and schedules next',()=>{
  assert.match(phone("ReminderRepeat"),/Calendar\.DAY_OF_YEAR/);
  assert.match(phone("ReminderRepeat"),/Calendar\.WEEK_OF_YEAR/);
  assert.match(model,/item\.repeat==0/);
- assert.match(model,/ReminderRepeat\.next\(item\.anchorAt/);
+ assert.match(model,/ReminderSeries\.(?:afterCompletion|next)\(item\.anchorAt/);
  assert.match(receiver,/ReminderStore\.Item next=ReminderStore\.get\(c,id\)/);
  assert.match(receiver,/ReminderScheduler\.schedule\(c,id\)/);
  assert.match(receiver,/ReminderScheduler\.DELAY,item\.postponeMinutes/);
@@ -143,8 +143,8 @@ test('deferred repeated reminders retain their original local-time cadence',()=>
  const model=phone('ReminderStore');
  assert.match(model,/public final long dueAt,anchorAt/);
  assert.match(model,/putLong\(id\+"_anchor",dueAt\)/);
- assert.match(model,/ReminderRepeat\.next\(item\.anchorAt/);
- assert.match(model,/putLong\(id\+"_anchor",next\)/);
+ assert.match(model,/ReminderSeries\.(?:afterCompletion|next)\(item\.anchorAt/);
+ assert.match(model,/putLong\(id\+"_next_series",ReminderSeries\.next\(item\.anchorAt,next,item\.repeat\)\)/);
 });
 test('reminder tone stops when user stops or defers and when a wake alarm starts later',()=>{
  const receiver=phone('ReminderReceiver');
